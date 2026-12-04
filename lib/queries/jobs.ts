@@ -1,8 +1,62 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { createClient } from '@/lib/supabase/client'
+import { describeRepeat, seriesHorizon } from '@/lib/recurrence'
+import { trackGoal } from '@/lib/analytics'
 import { toast } from 'sonner'
 
 export const jobsQueryKey = (date: string) => ['jobs', date] as const
+
+const JOB_SELECT = '*, client:clients(id, full_name, phone, notes)'
+
+/** Save the repeat rule, then create its visits up to the rolling horizon. */
+async function createRepeatingJob(
+  supabase: ReturnType<typeof createClient>,
+  userId: string,
+  input: JobInput,
+): Promise<Job> {
+  const { data: series, error: seriesError } = await supabase
+    .from('job_series')
+    .insert({
+      user_id: userId,
+      client_id: input.client_id,
+      title: input.title,
+      interval_weeks: input.repeat_weeks,
+      start_date: input.scheduled_date,
+      scheduled_time: input.scheduled_time,
+      latest_start_time: input.latest_start_time || null,
+      estimated_duration: input.estimated_duration,
+      price: input.price ?? null,
+      notes: input.notes || null,
+    })
+    .select('id')
+    .single()
+  if (seriesError || !series) {
+    console.error('Error creating repeating job:', seriesError)
+    throw new Error('Could not save the repeating job.')
+  }
+
+  const until = seriesHorizon(input.scheduled_date, format(new Date(), 'yyyy-MM-dd'))
+  const { error: generateError } = await supabase.rpc('generate_series_jobs', {
+    p_series_id: series.id,
+    p_until: until,
+  })
+  if (generateError) {
+    console.error('Error creating repeating visits:', generateError)
+    // Do not leave a rule behind that has no visits.
+    await supabase.from('job_series').update({ active: false }).eq('id', series.id)
+    throw new Error('Could not create the repeating visits.')
+  }
+
+  const { data: first, error: firstError } = await supabase
+    .from('jobs')
+    .select(JOB_SELECT)
+    .eq('series_id', series.id)
+    .eq('scheduled_date', input.scheduled_date)
+    .single()
+  if (firstError || !first) throw new Error('The repeating job was saved but could not be loaded.')
+  return first as unknown as Job
+}
 
 export interface Job {
   id: string
@@ -24,6 +78,7 @@ export interface Job {
   price: number | null
   completed_at: string | null
   visit_started_at: string | null
+  series_id: string | null
   created_at: string
   updated_at: string
   client: {
@@ -42,6 +97,8 @@ export interface JobInput {
   estimated_duration: number
   price?: number
   notes?: string
+  /** 0 or undefined: a one-off visit. Otherwise repeat every N weeks. */
+  repeat_weeks?: number
 }
 
 // ─── Read ─────────────────────────────────────────────────────
@@ -92,6 +149,10 @@ export function useCreateJob() {
 
       if (clientError || !client) throw new Error('Client not found')
 
+      if (input.repeat_weeks && input.repeat_weeks > 0) {
+        return createRepeatingJob(supabase, userData.user.id, input)
+      }
+
       const { data, error } = await supabase
         .from('jobs')
         .insert({
@@ -117,8 +178,17 @@ export function useCreateJob() {
       }
       return data
     },
-    onSuccess: (data: Job) => {
+    onSuccess: (data: Job, input) => {
+      trackGoal(input.repeat_weeks ? 'repeating_job_added' : 'job_added')
+      if (input.repeat_weeks) {
+        // A series adds visits on many dates.
+        queryClient.invalidateQueries({ queryKey: ['jobs'] })
+        queryClient.invalidateQueries({ queryKey: ['rebooking'] })
+        toast.success(`Repeating job added: ${describeRepeat(input.repeat_weeks).toLowerCase()}`)
+        return
+      }
       queryClient.invalidateQueries({ queryKey: jobsQueryKey(data.scheduled_date) })
+      queryClient.invalidateQueries({ queryKey: ['rebooking'] })
       toast.success('Job added successfully')
     },
     onError: (err: Error) => {
@@ -237,6 +307,58 @@ export function useUpdateJobStatus() {
       queryClient.invalidateQueries({ queryKey: jobsQueryKey(vars.date) })
       queryClient.invalidateQueries({ queryKey: ['routes', vars.date] })
     },
+  })
+}
+
+// ─── Record a text sent from the user's own phone ─────────────
+
+export function useMarkTextSent() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ id, message }: { id: string; date: string; message: string }) => {
+      const { error } = await supabase
+        .from('jobs')
+        .update({ sms_sent: true, sms_sent_at: new Date().toISOString(), sms_message: message })
+        .eq('id', id)
+      if (error) throw error
+    },
+    onSettled: (_data, _err, vars) => {
+      queryClient.invalidateQueries({ queryKey: jobsQueryKey(vars.date) })
+    },
+    onError: () => toast.error('Could not record the text as sent.'),
+  })
+}
+
+// ─── Stop Repeating ───────────────────────────────────────────
+
+export function useStopJobSeries() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ seriesId, fromDate }: { seriesId: string; fromDate: string }) => {
+      const { data, error } = await supabase.rpc('stop_job_series', {
+        p_series_id: seriesId,
+        p_from: fromDate,
+      })
+      if (error) {
+        console.error('Error stopping repeating job:', error)
+        throw new Error('Could not stop the repeating job.')
+      }
+      return (data as number | null) ?? 0
+    },
+    onSuccess: (removed) => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      queryClient.invalidateQueries({ queryKey: ['rebooking'] })
+      toast.success(
+        removed === 1
+          ? 'Stopped repeating. 1 upcoming visit removed.'
+          : `Stopped repeating. ${removed} upcoming visits removed.`,
+      )
+    },
+    onError: (err: Error) => toast.error(err.message),
   })
 }
 

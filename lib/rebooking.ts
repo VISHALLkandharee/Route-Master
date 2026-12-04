@@ -1,0 +1,150 @@
+import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { firstName } from '@/lib/sms/link'
+
+export type ServiceType = 'pet_grooming' | 'pool_cleaning' | 'auto_detailing' | 'other'
+
+/** Assumed cycle for a client without enough history to measure their own. */
+export const DEFAULT_CYCLE_DAYS: Record<ServiceType, number> = {
+  pet_grooming: 42,
+  pool_cleaning: 7,
+  auto_detailing: 30,
+  other: 30,
+}
+
+const SERVICE_NOUN: Record<ServiceType, string> = {
+  pet_grooming: 'groom',
+  pool_cleaning: 'pool service',
+  auto_detailing: 'detail',
+  other: 'visit',
+}
+
+/** Clients within this distance of a stop on today's route count as "on the way". */
+export const NEAR_ROUTE_KM = 8
+/** Show clients this many days before they are due. */
+const DUE_SOON_DAYS = 3
+/** Past this, the client has probably moved on; stop suggesting them. */
+const MAX_OVERDUE_DAYS = 180
+
+export interface ClientForRebooking {
+  id: string
+  full_name: string
+  phone: string
+  service_type: ServiceType
+  latitude: number | null
+  longitude: number | null
+}
+
+export interface ClientVisitStats {
+  client_id: string
+  last_visit: string | null
+  next_visit: string | null
+  past_visits: number
+  typical_gap_days: number | null
+}
+
+export interface Point {
+  latitude: number
+  longitude: number
+}
+
+export interface RebookingSuggestion {
+  client: ClientForRebooking
+  lastVisit: string
+  cycleDays: number
+  /** Negative when due in the next few days. */
+  daysOverdue: number
+  /** Kilometres to the nearest stop on today's route, when both are known. */
+  distanceKm: number | null
+  nearRoute: boolean
+}
+
+export function distanceKm(a: Point, b: Point): number {
+  const radius = 6371
+  const toRad = (deg: number) => (deg * Math.PI) / 180
+  const dLat = toRad(b.latitude - a.latitude)
+  const dLon = toRad(b.longitude - a.longitude)
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLon / 2) ** 2
+  return 2 * radius * Math.asin(Math.sqrt(h))
+}
+
+/** A client's own rhythm when they have at least two past visits, else the service default. */
+export function cycleDaysFor(client: ClientForRebooking, stats: ClientVisitStats): number {
+  const measured = stats.typical_gap_days
+  if (stats.past_visits >= 2 && measured && measured > 0) {
+    return Math.min(Math.max(measured, 7), 120)
+  }
+  return DEFAULT_CYCLE_DAYS[client.service_type] ?? DEFAULT_CYCLE_DAYS.other
+}
+
+/**
+ * Clients who are due (or nearly due) for another visit and have nothing
+ * booked. Clients near today's route come first, so a gap in the day can be
+ * filled with someone already on the way; then the most overdue.
+ */
+export function findRebookingSuggestions(
+  clients: ClientForRebooking[],
+  stats: ClientVisitStats[],
+  today: string,
+  todayStops: Point[],
+  limit = 8,
+): RebookingSuggestion[] {
+  const statsByClient = new Map(stats.map((row) => [row.client_id, row]))
+  const todayDate = parseISO(today)
+  const suggestions: RebookingSuggestion[] = []
+
+  for (const client of clients) {
+    const row = statsByClient.get(client.id)
+    if (!row?.last_visit || row.next_visit) continue
+
+    const cycleDays = cycleDaysFor(client, row)
+    const daysSince = differenceInCalendarDays(todayDate, parseISO(row.last_visit))
+    const daysOverdue = daysSince - cycleDays
+    if (daysOverdue < -DUE_SOON_DAYS || daysOverdue > MAX_OVERDUE_DAYS) continue
+
+    let nearest: number | null = null
+    if (client.latitude !== null && client.longitude !== null) {
+      for (const stop of todayStops) {
+        const d = distanceKm(
+          { latitude: Number(client.latitude), longitude: Number(client.longitude) },
+          stop,
+        )
+        if (nearest === null || d < nearest) nearest = d
+      }
+    }
+
+    suggestions.push({
+      client,
+      lastVisit: row.last_visit,
+      cycleDays,
+      daysOverdue,
+      distanceKm: nearest,
+      nearRoute: nearest !== null && nearest <= NEAR_ROUTE_KM,
+    })
+  }
+
+  suggestions.sort((a, b) => {
+    if (a.nearRoute !== b.nearRoute) return a.nearRoute ? -1 : 1
+    if (a.nearRoute && b.nearRoute) return (a.distanceKm ?? 0) - (b.distanceKm ?? 0)
+    return b.daysOverdue - a.daysOverdue
+  })
+
+  return suggestions.slice(0, limit)
+}
+
+/** A short, personal rebooking text, sent from the user's own phone. */
+export function rebookingMessage(suggestion: RebookingSuggestion, businessName: string): string {
+  const name = firstName(suggestion.client.full_name)
+  const business = businessName.trim() || 'your service provider'
+  const noun = SERVICE_NOUN[suggestion.client.service_type] ?? 'visit'
+
+  if (suggestion.nearRoute) {
+    return `Hi ${name}, it's ${business}. I'll be in your area today and have an opening. Want me to fit in a ${noun}? Reply with a time that works.`
+  }
+
+  const daysSince = suggestion.cycleDays + suggestion.daysOverdue
+  const weeks = Math.max(1, Math.round(daysSince / 7))
+  const since = weeks === 1 ? 'about a week' : `about ${weeks} weeks`
+  return `Hi ${name}, it's ${business}. It's been ${since} since your last ${noun}. Want to book the next one? Reply with a day that works.`
+}

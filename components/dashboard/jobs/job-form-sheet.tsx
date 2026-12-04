@@ -23,8 +23,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { format, parseISO } from "date-fns";
 import { useClients } from "@/lib/queries/clients";
 import { useCreateJob, useUpdateJob, type Job } from "@/lib/queries/jobs";
+import { REPEAT_OPTIONS, seriesDates, seriesHorizon } from "@/lib/recurrence";
 
 const SERVICE_TYPE_LABELS: Record<string, string> = {
   pet_grooming: "Pet Grooming",
@@ -42,6 +44,7 @@ const jobSchema = z.object({
   estimated_duration: z.number().min(15, "Minimum 15 minutes"),
   price: z.number().optional(),
   notes: z.string().optional(),
+  repeat_weeks: z.number().int().min(0).max(52),
 }).refine(
   (data) => !data.latest_start_time || data.latest_start_time > data.scheduled_time,
   { message: "Latest start must be after earliest start", path: ["latest_start_time"] },
@@ -54,6 +57,8 @@ interface JobFormSheetProps {
   onOpenChange: (open: boolean) => void;
   job?: Job | null;
   defaultDate: string;
+  /** Preselect a client for a new job (used by rebooking suggestions). */
+  defaultClientId?: string;
 }
 
 export function JobFormSheet({
@@ -61,6 +66,7 @@ export function JobFormSheet({
   onOpenChange,
   job,
   defaultDate,
+  defaultClientId,
 }: JobFormSheetProps) {
   const isEdit = !!job;
   const isLocked =
@@ -76,6 +82,7 @@ export function JobFormSheet({
     reset,
     getValues,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<JobFormData>({
     resolver: zodResolver(jobSchema),
@@ -88,11 +95,15 @@ export function JobFormSheet({
       estimated_duration: 60,
       price: undefined,
       notes: "",
+      repeat_weeks: 0,
     },
   });
 
   useEffect(() => {
     if (!open) return;
+    const defaultClient = defaultClientId
+      ? clients?.find((c) => c.id === defaultClientId)
+      : undefined;
     reset(
       job
         ? {
@@ -104,26 +115,44 @@ export function JobFormSheet({
             estimated_duration: job.estimated_duration,
             price: job.price ?? undefined,
             notes: job.notes ?? "",
+            repeat_weeks: 0,
           }
         : {
-            client_id: "",
-            title: "",
+            client_id: defaultClient?.id ?? "",
+            title: defaultClient
+              ? `${SERVICE_TYPE_LABELS[defaultClient.service_type] ?? "Service"} — ${defaultClient.full_name}`
+              : "",
             scheduled_date: defaultDate,
             scheduled_time: "09:00",
             latest_start_time: "",
             estimated_duration: 60,
             price: undefined,
             notes: "",
+            repeat_weeks: 0,
           },
     );
-  }, [open, job, defaultDate, reset]);
+  }, [open, job, defaultDate, defaultClientId, clients, reset]);
+
+  const repeatWeeks = watch("repeat_weeks");
+  const scheduledDate = watch("scheduled_date");
+  const repeatPreview =
+    !isEdit && repeatWeeks > 0 && scheduledDate
+      ? seriesDates(
+          scheduledDate,
+          repeatWeeks,
+          seriesHorizon(scheduledDate, format(new Date(), "yyyy-MM-dd")),
+        )
+      : [];
 
   const isPending = createJob.isPending || updateJob.isPending;
 
   const onSubmit = (data: JobFormData) => {
     if (isEdit && job) {
+      // Editing changes this visit only; repeat_weeks applies to new jobs.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { repeat_weeks, ...visit } = data;
       updateJob.mutate(
-        { id: job.id, ...data, latest_start_time: data.latest_start_time || null },
+        { id: job.id, ...visit, latest_start_time: data.latest_start_time || null },
         { onSuccess: () => onOpenChange(false) },
       );
     } else {
@@ -251,6 +280,47 @@ export function JobFormSheet({
               <p className="text-red-500 text-xs">{errors.latest_start_time.message}</p>
             )}
           </div>
+
+          {!isEdit && (
+            <div className="space-y-1.5">
+              <Label htmlFor="repeat_weeks">Repeat</Label>
+              <Controller
+                name="repeat_weeks"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    value={String(field.value)}
+                    onValueChange={(value) => field.onChange(Number(value))}
+                  >
+                    <SelectTrigger id="repeat_weeks" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {REPEAT_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={String(option.value)}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {repeatPreview.length > 0 && (
+                <p className="text-xs text-gray-500">
+                  Creates {repeatPreview.length} visit
+                  {repeatPreview.length === 1 ? "" : "s"} through{" "}
+                  {format(parseISO(repeatPreview[repeatPreview.length - 1]), "MMM d")}.
+                  New visits are added automatically as time goes on.
+                </p>
+              )}
+            </div>
+          )}
+
+          {isEdit && job?.series_id && (
+            <p className="text-xs text-gray-500 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+              This is a repeating visit. Changes apply to this visit only.
+            </p>
+          )}
 
           {isLocked && (
             <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">

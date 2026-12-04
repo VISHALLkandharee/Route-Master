@@ -45,6 +45,7 @@ import {
   useUpdateNotificationPreferences,
 } from "@/lib/queries/profile";
 import { PageTransition } from "@/components/dashboard/page-transition";
+import { trackGoal } from "@/lib/analytics";
 
 // ─── Schema ───────────────────────────────────────────────────
 
@@ -64,6 +65,13 @@ const profileSchema = z
     timezone: z.string().min(1, "Please select a timezone"),
     workday_start: z.string().min(1, "Choose when your workday starts"),
     workday_end: z.string().min(1, "Choose when your workday ends"),
+    review_url: z
+      .string()
+      .trim()
+      .max(500, "Link must be 500 characters or fewer")
+      .refine((value) => value === "" || /^https:\/\/\S+$/i.test(value), {
+        message: "Paste the full link, starting with https://",
+      }),
   })
   .refine((data) => data.workday_end > data.workday_start, {
     message: "Workday end must be after workday start",
@@ -249,6 +257,7 @@ function SettingsPageContent() {
       timezone: "UTC",
       workday_start: "08:00",
       workday_end: "17:00",
+      review_url: "",
     },
   });
 
@@ -262,12 +271,13 @@ function SettingsPageContent() {
         timezone: profile.timezone ?? "UTC",
         workday_start: profile.workday_start?.slice(0, 5) ?? "08:00",
         workday_end: profile.workday_end?.slice(0, 5) ?? "17:00",
+        review_url: profile.review_url ?? "",
       });
     }
   }, [profile, reset]);
 
   const onSaveProfile = (data: ProfileFormData) => {
-    updateProfile.mutate(data);
+    updateProfile.mutate({ ...data, review_url: data.review_url.trim() || null });
   };
 
   // Saved preferences, falling back to the database defaults.
@@ -566,6 +576,26 @@ function SettingsPageContent() {
                     Route plans will fit these hours in your selected timezone.
                   </p>
 
+                  <div className="space-y-1.5">
+                    <Label htmlFor="review_url">Review link (optional)</Label>
+                    <Input
+                      id="review_url"
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://g.page/r/your-business/review"
+                      {...register("review_url")}
+                      className={errors.review_url ? "border-red-400" : ""}
+                    />
+                    {errors.review_url ? (
+                      <p className="text-xs text-red-500">{errors.review_url.message}</p>
+                    ) : (
+                      <p className="text-xs text-gray-500">
+                        Your Google review link. After a visit you can text it to
+                        the client in one tap. More reviews bring in new clients.
+                      </p>
+                    )}
+                  </div>
+
                   <Button
                     type="submit"
                     disabled={!isDirty || updateProfile.isPending}
@@ -736,6 +766,7 @@ function SettingsPageContent() {
                             },
                           );
                           const data = await res.json();
+                          if (data.url) trackGoal("checkout_started", { cycle: "monthly" });
                           if (data.url) window.location.href = data.url;
                           else toast.error("Could not start checkout");
                         }}
@@ -771,6 +802,7 @@ function SettingsPageContent() {
                             },
                           );
                           const data = await res.json();
+                          if (data.url) trackGoal("checkout_started", { cycle: "yearly" });
                           if (data.url) window.location.href = data.url;
                           else toast.error("Could not start checkout");
                         }}

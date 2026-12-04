@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
 export const alt =
-  "Routemaster — Route optimization for mobile service professionals";
+  "Routemaster — Rebooking and route planning for mobile pet groomers";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -54,8 +54,8 @@ export default async function Image() {
           maxWidth: 700,
         }}
       >
-        Route optimization, client arrival updates, and supply tracking for mobile
-        service professionals
+        Fill your calendar, then your route. Rebooking, repeat appointments
+        and route planning for mobile pet groomers.
       </div>
     </div>,
     { ...size },

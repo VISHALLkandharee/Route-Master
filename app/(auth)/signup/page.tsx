@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
+import { trackGoal } from "@/lib/analytics";
 import { Eye, EyeOff, Loader2, MapPin, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -137,6 +138,8 @@ export default function SignupPage() {
     // Check if we got a session back
     // If email confirmation is OFF → session exists → redirect immediately
     // If email confirmation is ON → no session → show email message
+    trackGoal("signup");
+
     if (!authData.session) {
       setIsSuccess(true);
       setSuccessMode("confirmation");

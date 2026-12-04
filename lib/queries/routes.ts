@@ -3,6 +3,7 @@ import { jobsQueryKey } from './jobs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
+import { trackGoal } from '@/lib/analytics'
 
 export const routesQueryKey = (date: string) => ['routes', date] as const
 
@@ -250,6 +251,7 @@ export function useOptimizeRoute() {
       queryClient.invalidateQueries({ queryKey: routesQueryKey(proposal.date) })
       queryClient.invalidateQueries({ queryKey: jobsQueryKey(proposal.date) })
       setAppliedProposal(proposal)
+      trackGoal('route_optimized')
       if (proposal.skippedJobIds.length > 0) {
         toast.warning(`Road route saved for ${proposal.orderedJobIds.length} stops. ${proposal.skippedJobIds.length} job(s) still need a usable location.`)
       } else if (proposal.appointmentConflictJobIds.length > 0) {

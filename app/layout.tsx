@@ -25,14 +25,16 @@ const inter = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(getAppUrl()),
   title: {
-    default: "Routemaster — Route Optimization for Mobile Service Pros",
+    default: "Routemaster — Rebooking & Route Planning for Mobile Groomers",
     template: "%s | Routemaster",
   },
   description:
-    "Plan efficient daily routes, send client arrival updates when you’re ready, and track supplies for your mobile service business.",
+    "See which clients are due for their next groom, keep repeat appointments on your schedule, and plan the shortest drive between them.",
   keywords: [
-    "route optimization",
+    "mobile dog grooming software",
     "mobile grooming route planner",
+    "grooming client rebooking",
+    "route optimization",
     "pool cleaning route",
     "auto detailing scheduling",
     "service route planner",
@@ -45,24 +47,24 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     description:
-      "Route optimization, one-tap client arrival updates, and supply tracking for mobile service professionals.",
+      "Rebooking suggestions, repeat appointments and route planning for mobile pet groomers.",
     url: getAppUrl(),
     siteName: "Routemaster",
-    title: "Routemaster — Route Optimization for Mobile Service Pros",
+    title: "Routemaster — Rebooking & Route Planning for Mobile Groomers",
     images: [
       {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Routemaster — Route Optimization for Mobile Service Pros",
+        alt: "Routemaster — Rebooking & Route Planning for Mobile Groomers",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Routemaster — Route Optimization for Mobile Service Pros",
+    title: "Routemaster — Rebooking & Route Planning for Mobile Groomers",
     description:
-      "Route optimization, client arrival updates, and supply tracking for mobile service professionals.",
+      "Rebooking suggestions, repeat appointments and route planning for mobile pet groomers.",
     images: ["/og-image.png"],
   },
   robots: {
@@ -88,6 +90,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={inter.variable}>
       <head>
+        {/* Queue goals tracked before the analytics script finishes loading. */}
+        <Script id="datafast-queue" strategy="beforeInteractive">
+          {`window.datafast = window.datafast || function () { window.datafast.q = window.datafast.q || []; window.datafast.q.push(arguments); };`}
+        </Script>
         <Script
           data-website-id="dfid_gbh4MDhaT6Q49gmoVP1kA"
           data-domain="routemaster.vishallkumar.com"

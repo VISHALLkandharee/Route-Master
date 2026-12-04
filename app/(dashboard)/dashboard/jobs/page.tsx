@@ -15,6 +15,9 @@ import {
   Phone,
   Clock,
   RotateCcw,
+  Repeat,
+  CalendarX,
+  Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -40,10 +43,16 @@ import { useClients } from "@/lib/queries/clients";
 import {
   useJobsByDate,
   useDeleteJob,
+  useStopJobSeries,
   useUpdateJobStatus,
   type Job,
 } from "@/lib/queries/jobs";
 import { JobFormSheet } from "@/components/dashboard/jobs/job-form-sheet";
+import { useProfile } from "@/lib/queries/profile";
+import { reviewRequestMessage, smsHref } from "@/lib/sms/link";
+import { trackGoal } from "@/lib/analytics";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useUIStore } from "@/lib/store/ui-store";
 import Link from "next/link";
 import { PageTransition } from "@/components/dashboard/page-transition";
@@ -71,10 +80,19 @@ export default function JobsPage() {
 
   const [formOpen, setFormOpen] = useState(() => {
     if (typeof window === "undefined") return false;
-    return new URLSearchParams(window.location.search).get("new") === "true";
+    const params = new URLSearchParams(window.location.search);
+    return params.get("new") === "true" || params.has("client");
+  });
+  const [defaultClientId] = useState<string | undefined>(() => {
+    if (typeof window === "undefined") return undefined;
+    return new URLSearchParams(window.location.search).get("client") ?? undefined;
   });
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [deletingJob, setDeletingJob] = useState<Job | null>(null);
+  const [stoppingJob, setStoppingJob] = useState<Job | null>(null);
+  const stopSeries = useStopJobSeries();
+  const { data: profile } = useProfile();
+  const router = useRouter();
 
   useEffect(() => {
     if (!selectedDate) {
@@ -85,7 +103,7 @@ export default function JobsPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("new") === "true") {
+    if (params.get("new") === "true" || params.has("client")) {
       window.history.replaceState({}, "", "/dashboard/jobs");
     }
   }, []);
@@ -110,6 +128,29 @@ export default function JobsPage() {
   const openEditSheet = (job: Job) => {
     setEditingJob(job);
     setFormOpen(true);
+  };
+
+  const askForReview = (job: Job) => {
+    if (!profile?.review_url) {
+      toast.info("Add your Google review link in Settings first.", {
+        action: { label: "Open Settings", onClick: () => router.push("/dashboard/settings") },
+      });
+      return;
+    }
+    const href = smsHref(
+      job.client?.phone ?? "",
+      reviewRequestMessage(
+        job.client?.full_name ?? "",
+        profile.business_name || profile.full_name,
+        profile.review_url,
+      ),
+    );
+    if (!href) {
+      toast.error("This client's phone number can't receive texts.");
+      return;
+    }
+    trackGoal("review_request_opened");
+    window.location.href = href;
   };
 
   const confirmDelete = () => {
@@ -242,6 +283,12 @@ export default function JobsPage() {
                     >
                       {STATUS_LABELS[job.status]}
                     </Badge>
+                    {job.series_id && (
+                      <Badge variant="outline" className="text-gray-600 border-gray-200 gap-1">
+                        <Repeat className="w-3 h-3" />
+                        Repeats
+                      </Badge>
+                    )}
                   </div>
                   <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
                     <span>{job.client?.full_name}</span>
@@ -323,20 +370,34 @@ export default function JobsPage() {
                         </DropdownMenuItem>
                       </>
                     ) : (
-                      <DropdownMenuItem
-                        onClick={() =>
-                          updateStatus.mutate({
-                            id: job.id,
-                            status: "pending",
-                            date: job.scheduled_date,
-                          })
-                        }
-                      >
-                        <RotateCcw className="w-4 h-4 mr-2 text-blue-600" />
-                        Reopen Job
-                      </DropdownMenuItem>
+                      <>
+                        {job.status === "completed" && (
+                          <DropdownMenuItem onClick={() => askForReview(job)}>
+                            <Star className="w-4 h-4 mr-2 text-amber-500" />
+                            Ask for a review
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem
+                          onClick={() =>
+                            updateStatus.mutate({
+                              id: job.id,
+                              status: "pending",
+                              date: job.scheduled_date,
+                            })
+                          }
+                        >
+                          <RotateCcw className="w-4 h-4 mr-2 text-blue-600" />
+                          Reopen Job
+                        </DropdownMenuItem>
+                      </>
                     )}
                     <DropdownMenuSeparator />
+                    {job.series_id && (
+                      <DropdownMenuItem onClick={() => setStoppingJob(job)}>
+                        <CalendarX className="w-4 h-4 mr-2 text-gray-500" />
+                        Stop repeating from here
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
                       onClick={() => setDeletingJob(job)}
                       className="text-red-600 focus:text-red-600"
@@ -356,7 +417,41 @@ export default function JobsPage() {
           onOpenChange={setFormOpen}
           job={editingJob}
           defaultDate={selectedDate}
+          defaultClientId={defaultClientId}
         />
+
+        <AlertDialog
+          open={!!stoppingJob}
+          onOpenChange={(open) => !open && setStoppingJob(null)}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Stop repeating this job?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Upcoming visits for {stoppingJob?.client?.full_name} from{" "}
+                {stoppingJob ? format(parseISO(stoppingJob.scheduled_date), "MMMM d") : ""}{" "}
+                onward that haven&apos;t started will be removed. Past and
+                completed visits stay in your history.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep repeating</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (stoppingJob?.series_id) {
+                    stopSeries.mutate({
+                      seriesId: stoppingJob.series_id,
+                      fromDate: stoppingJob.scheduled_date,
+                    });
+                  }
+                  setStoppingJob(null);
+                }}
+              >
+                Stop repeating
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <AlertDialog
           open={!!deletingJob}

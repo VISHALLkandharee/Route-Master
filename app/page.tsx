@@ -6,7 +6,6 @@ import { motion, useInView } from "framer-motion";
 import {
   MapPin,
   MessageSquare,
-  Package,
   Clock,
   CheckCircle2,
   ArrowRight,
@@ -15,7 +14,8 @@ import {
   Navigation,
   Zap,
   Shield,
-  Star,
+  RefreshCw,
+  CalendarClock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -54,54 +54,61 @@ function FadeUp({
 
 const FEATURES = [
   {
-    icon: Navigation,
-    color: "bg-blue-100 text-blue-700",
-    title: "Smart Route Optimization",
+    icon: RefreshCw,
+    color: "bg-purple-100 text-purple-700",
+    title: "Know who's due for their next groom",
     description:
-      "Add all your jobs for the day and let Routemaster calculate the most fuel-efficient driving order automatically. No more spending hours mapping routes on Google Maps.",
+      "Routemaster learns each client's rhythm and shows who's due again with nothing booked. Tap once to text them from your own phone and fill your calendar with people who already love your work.",
+  },
+  {
+    icon: CalendarClock,
+    color: "bg-blue-100 text-blue-700",
+    title: "Repeat appointments on autopilot",
+    description:
+      "Set a client to every 4, 6 or 8 weeks once. Their visits appear on your schedule automatically, so you never re-enter the same appointment again.",
+  },
+  {
+    icon: Navigation,
+    color: "bg-green-100 text-green-700",
+    title: "The shortest drive, gaps filled",
+    description:
+      "Optimize the day's driving order around appointment windows. Got a cancellation? See which due clients are close to today's route and offer them the slot.",
   },
   {
     icon: MessageSquare,
-    color: "bg-green-100 text-green-700",
-    title: "Client Arrival Updates",
-    description:
-      "After optimizing, review and send arrival updates to clients who prefer SMS with one clear action. You stay in control of when messages go out.",
-  },
-  {
-    icon: Package,
     color: "bg-amber-100 text-amber-700",
-    title: "Supply Tracking",
+    title: "Arrival texts and reviews",
     description:
-      "Log what you use after each job. Routemaster tracks your inventory in real-time and alerts you when you're running low — before you show up to a job without what you need.",
+      "Review arrival-time texts for the whole day, then send each one from your own number. After a visit, ask for a Google review in one tap.",
   },
 ];
 
 const STEPS = [
   {
     number: "01",
-    title: "Add your jobs",
+    title: "Bring your client list",
     description:
-      "Enter your clients and what you're doing for each one. Takes 2 minutes.",
+      "Import your clients from a spreadsheet, or add them as you go.",
   },
   {
     number: "02",
-    title: "Optimize your route",
+    title: "Set repeat schedules",
     description:
-      "Optimize the driving order, then choose when to send arrival updates to clients who prefer SMS.",
+      "Tell Routemaster how often each client books. Upcoming visits fill in for you.",
   },
   {
     number: "03",
-    title: "Drive and track",
+    title: "Drive, finish, rebook",
     description:
-      "Follow your optimized route, mark jobs complete, and log supplies used as you go.",
+      "Follow the optimized route, mark visits done, and rebook clients who are due, all from your phone.",
   },
 ];
 
 const PROBLEMS = [
-  "45 minutes mapping tomorrow's route on Google Maps every night",
-  "Texting 8 clients one by one to confirm arrival times",
-  "Running out of supplies mid-job because you lost track of inventory",
-  "Looking unprofessional when clients have no idea when you're arriving",
+  "Sunday nights spent working out next week's route",
+  "Regulars who quietly drift away because nobody reminded them to rebook",
+  "Texting clients one by one to say when you'll arrive",
+  "A same-day cancellation leaving an empty hour on the calendar",
 ];
 
 // ─── Component ────────────────────────────────────────────────
@@ -219,7 +226,7 @@ export default function LandingPage() {
             className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 text-sm font-medium px-4 py-1.5 rounded-full mb-6 border border-blue-100"
           >
             <Zap className="w-3.5 h-3.5" />
-            Built for mobile service professionals
+            Built for mobile pet groomers
           </motion.div>
 
           <motion.h1
@@ -232,8 +239,8 @@ export default function LandingPage() {
             }}
             className="text-4xl sm:text-5xl md:text-6xl font-bold text-gray-900 tracking-tight leading-tight"
           >
-            Stop planning routes.{" "}
-            <span className="text-blue-600">Start earning more.</span>
+            Fill your calendar.{" "}
+            <span className="text-blue-600">Then your route.</span>
           </motion.h1>
 
           <motion.p
@@ -242,9 +249,9 @@ export default function LandingPage() {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="mt-6 text-lg text-gray-600 leading-relaxed"
           >
-            Routemaster optimizes your daily driving route, helps you send
-            arrival updates to clients who prefer SMS, and tracks your supplies
-            — so you spend less time planning and more time working.
+            Routemaster shows which clients are due for their next groom, keeps
+            repeat appointments on your schedule, and plans the shortest drive
+            between them. You spend less time planning and more time grooming.
           </motion.p>
 
           <motion.div
@@ -283,22 +290,22 @@ export default function LandingPage() {
         <div className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
           {[
             {
-              label: "Time saved per day",
-              value: "45 min",
+              label: "clients flagged when they're due",
+              value: "Rebook",
+              icon: RefreshCw,
+              color: "text-purple-600 bg-purple-50",
+            },
+            {
+              label: "appointments fill in automatically",
+              value: "Repeat",
               icon: Clock,
               color: "text-blue-600 bg-blue-50",
             },
             {
-              label: "Fuel saved monthly",
-              value: "~20%",
+              label: "the shortest drive between stops",
+              value: "Route",
               icon: Navigation,
               color: "text-green-600 bg-green-50",
-            },
-            {
-              label: "Client satisfaction",
-              value: "5 stars",
-              icon: Star,
-              color: "text-amber-600 bg-amber-50",
             },
           ].map((stat, i) => (
             <motion.div
@@ -330,8 +337,8 @@ export default function LandingPage() {
               Sound familiar?
             </h2>
             <p className="text-gray-600">
-              Every night, thousands of mobile service workers waste hours on
-              work that should take minutes.
+              Running a mobile business means doing the admin after the work
+              is done.
             </p>
           </FadeUp>
 
@@ -350,8 +357,8 @@ export default function LandingPage() {
 
           <FadeUp delay={0.4} className="text-center mt-10">
             <p className="text-lg font-semibold text-gray-900">
-              Routemaster eliminates all of this.{" "}
-              <span className="text-blue-600">Automatically.</span>
+              Routemaster handles the admin,{" "}
+              <span className="text-blue-600">so you can get back to work.</span>
             </p>
           </FadeUp>
         </div>
@@ -364,12 +371,12 @@ export default function LandingPage() {
             Everything you need. Nothing you don&apos;t.
           </h2>
           <p className="text-gray-600">
-            Three powerful features designed specifically for mobile service
-            professionals. Simple enough to use at 6am.
+            Designed for groomers who drive to their clients. Also works for
+            mobile detailers, pool techs and other route-based services.
           </p>
         </FadeUp>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {FEATURES.map((feature, i) => (
             <FadeUp key={feature.title} delay={i * 0.1}>
               <div className="bg-white border border-gray-100 rounded-2xl p-6 h-full hover:shadow-md transition-shadow">
@@ -499,12 +506,12 @@ export default function LandingPage() {
 
             <div className="space-y-3 mb-8 text-left">
               {[
+                "Rebooking suggestions for due clients",
+                "Repeating appointments",
                 "Unlimited route optimization",
-                "One-tap client arrival updates",
-                "Supply inventory tracking",
-                "AI-powered personalized messages",
-                "Dashboard analytics",
-                "Priority support",
+                "Arrival and review texts from your own phone",
+                "Supply tracking and daily profit",
+                "Morning agenda email",
               ].map((item) => (
                 <div key={item} className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-blue-600 flex-shrink-0" />
@@ -534,8 +541,8 @@ export default function LandingPage() {
               Ready to get your evenings back?
             </h2>
             <p className="text-blue-100 mb-8">
-              Join mobile service professionals who&apos;ve stopped wasting time
-              on planning and started focusing on their work.
+              Bring your client list and see who&apos;s due for their next
+              visit today.
             </p>
             <Link href="/signup">
               <Button
@@ -565,8 +572,8 @@ export default function LandingPage() {
                 <span className="font-bold text-white">Routemaster</span>
               </div>
               <p className="text-sm max-w-xs leading-relaxed">
-                Route optimization, client arrival updates, and supply
-                tracking for mobile service professionals.
+                Rebooking, repeat appointments and route planning for mobile
+                pet groomers and other mobile service pros.
               </p>
             </div>
 
