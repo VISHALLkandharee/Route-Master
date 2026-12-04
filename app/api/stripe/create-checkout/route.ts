@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import stripe from '@/lib/stripe'
 import { getAppUrl } from '@/lib/app-url'
+
+const supabaseAdmin = createAdminClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { persistSession: false, autoRefreshToken: false } },
+)
 
 export async function POST(request: NextRequest) {
   const supabase = await createClient()
@@ -56,10 +63,17 @@ export async function POST(request: NextRequest) {
     })
     customerId = customer.id
 
-    await supabase
+    // Billing columns are writable only by the service role (see the
+    // protect_billing_columns migration), so users cannot point their account
+    // at another customer's Stripe billing portal.
+    const { error: saveError } = await supabaseAdmin
       .from('users')
       .update({ stripe_customer_id: customerId })
       .eq('id', userData.user.id)
+    if (saveError) {
+      console.error('Could not save Stripe customer:', saveError.message)
+      return NextResponse.json({ error: 'Could not start checkout. Please try again.' }, { status: 500 })
+    }
   }
 
   const baseUrl = getAppUrl()
