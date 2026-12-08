@@ -3,12 +3,8 @@ export default function PrivacyPage() {
     <div className="max-w-3xl mx-auto px-4 py-16">
       <h1 className="text-3xl font-bold text-gray-900 mb-2">Privacy Policy</h1>
       <p className="text-sm text-gray-400 mb-10">
-        Last updated:{" "}
-        {new Date().toLocaleDateString("en-US", {
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        })}
+        {/* Change this date whenever the policy text changes. */}
+        Last updated: December 2, 2026
       </p>
 
       <div className="prose prose-sm max-w-none space-y-6 text-gray-700">
@@ -55,7 +51,19 @@ export default function PrivacyPage() {
               <strong>Twilio</strong> — delivery of client SMS messages when
               messaging is configured
             </li>
+            <li>
+              <strong>Resend</strong> — delivery of account emails such as
+              your morning agenda
+            </li>
+            <li>
+              <strong>DataFast</strong> — privacy-friendly website and product
+              usage analytics
+            </li>
           </ul>
+          <p className="mt-2">
+            Texts you send with &ldquo;Text from my phone&rdquo; are sent by your
+            own messaging app and carrier, not by Routemaster.
+          </p>
         </section>
 
         <section>

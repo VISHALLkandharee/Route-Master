@@ -5,12 +5,8 @@ export default function TermsPage() {
         Terms of Service
       </h1>
       <p className="text-sm text-gray-400 mb-10">
-        Last updated:{" "}
-        {new Date().toLocaleDateString("en-US", {
-          month: "long",
-          day: "numeric",
-          year: "numeric",
-        })}
+        {/* Change this date whenever the terms text changes. */}
+        Last updated: December 2, 2026
       </p>
 
       <div className="prose prose-sm max-w-none space-y-6 text-gray-700">

@@ -1,0 +1,106 @@
+"use client";
+
+import Link from "next/link";
+import { format, parseISO } from "date-fns";
+import { CalendarPlus, MapPin, MessageSquare, Sparkles } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useRebookingSuggestions } from "@/lib/queries/rebooking";
+import { rebookingMessage, type RebookingSuggestion } from "@/lib/rebooking";
+import { smsHref } from "@/lib/sms/link";
+import { trackGoal } from "@/lib/analytics";
+
+function dueLabel(s: RebookingSuggestion) {
+  if (s.daysOverdue < 0) return `Due in ${-s.daysOverdue} day${s.daysOverdue === -1 ? "" : "s"}`;
+  if (s.daysOverdue === 0) return "Due today";
+  return `${s.daysOverdue} day${s.daysOverdue === 1 ? "" : "s"} overdue`;
+}
+
+/**
+ * Clients who are due again and have nothing booked: the cheapest new
+ * booking a solo operator can get. Clients near today's route come first.
+ */
+export function RebookingCard() {
+  const { data, isLoading, isError } = useRebookingSuggestions();
+
+  if (isError) return null;
+
+  return (
+    <Card className="border-gray-100">
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 className="font-semibold text-gray-900 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-blue-600" />
+              Ready to rebook
+            </h2>
+            <p className="text-xs text-gray-500 mt-0.5">
+              Clients due for their next visit with nothing booked
+              {data?.hasRouteToday ? ". Those near today’s route are first." : "."}
+            </p>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="space-y-3">
+            {[0, 1].map((i) => (
+              <Skeleton key={i} className="h-14 w-full rounded-xl" />
+            ))}
+          </div>
+        ) : !data || data.suggestions.length === 0 ? (
+          <p className="text-sm text-gray-400 py-4 text-center">
+            Nobody is due right now. As you complete visits, clients who are due
+            again will show up here.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {data.suggestions.map((s) => {
+              const href = smsHref(s.client.phone, rebookingMessage(s, data.businessName));
+              return (
+                <li
+                  key={s.client.id}
+                  className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl flex-wrap sm:flex-nowrap"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-semibold text-gray-900 truncate">
+                        {s.client.full_name}
+                      </p>
+                      {s.nearRoute && (
+                        <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200 gap-1">
+                          <MapPin className="w-3 h-3" />
+                          {s.distanceKm !== null ? `${(s.distanceKm * 0.621).toFixed(1)} mi from today’s route` : "Near today’s route"}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500">
+                      Last visit {format(parseISO(s.lastVisit), "MMM d")} · {dueLabel(s)}
+                    </p>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    {href && (
+                      <a href={href} onClick={() => trackGoal("rebooking_text_opened")}>
+                        <Button size="sm" variant="outline">
+                          <MessageSquare className="w-3.5 h-3.5 mr-1" />
+                          Text
+                        </Button>
+                      </a>
+                    )}
+                    <Link href={`/dashboard/jobs?client=${s.client.id}`}>
+                      <Button size="sm">
+                        <CalendarPlus className="w-3.5 h-3.5 mr-1" />
+                        Book
+                      </Button>
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

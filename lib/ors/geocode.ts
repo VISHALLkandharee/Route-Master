@@ -5,6 +5,14 @@ export interface GeocodedAddress {
   longitude: number
 }
 
+/** ISO 3166 alpha-2/alpha-3 country codes (comma-separated) to search in, if configured. */
+export function geocodeCountry(environment: NodeJS.ProcessEnv = process.env): string | null {
+  const value = environment.GEOCODE_COUNTRY?.trim().toUpperCase()
+  if (!value) return null
+  const codes = value.split(',').map((code) => code.trim()).filter(Boolean)
+  return codes.length > 0 && codes.every((code) => /^[A-Z]{2,3}$/.test(code)) ? codes.join(',') : null
+}
+
 export async function geocodeAddress(address: string): Promise<GeocodedAddress | null> {
   const apiKey = process.env.OPENROUTESERVICE_API_KEY
   if (!apiKey) throw new Error('OPENROUTESERVICE_API_KEY is not set')
@@ -13,6 +21,10 @@ export async function geocodeAddress(address: string): Promise<GeocodedAddress |
   url.searchParams.set('api_key', apiKey)
   url.searchParams.set('text', address)
   url.searchParams.set('size', '1')
+  // Without a country limit, an address like "123 Main St" can match anywhere
+  // in the world. Set GEOCODE_COUNTRY (e.g. "US") in production.
+  const country = geocodeCountry()
+  if (country) url.searchParams.set('boundary.country', country)
 
   const response = await fetch(url.toString())
   if (!response.ok) {

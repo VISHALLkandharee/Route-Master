@@ -2,11 +2,56 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import stripe from '@/lib/stripe'
 import Stripe from 'stripe'
+import { buildSubscriptionRow } from '@/lib/stripe-subscription'
 
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  { auth: { persistSession: false, autoRefreshToken: false } },
 )
+
+function customerId(customer: string | Stripe.Customer | Stripe.DeletedCustomer) {
+  return typeof customer === 'string' ? customer : customer.id
+}
+
+/** Find the Routemaster user that owns a subscription. */
+async function resolveUserId(subscription: Stripe.Subscription): Promise<string | null> {
+  const fromMetadata = subscription.metadata?.supabase_user_id
+  if (fromMetadata) return fromMetadata
+
+  const { data, error } = await supabaseAdmin
+    .from('users')
+    .select('id')
+    .eq('stripe_customer_id', customerId(subscription.customer))
+    .maybeSingle()
+  if (error) throw new Error(`User lookup failed: ${error.message}`)
+  return data?.id ?? null
+}
+
+/**
+ * Write the subscription's current state. Upserting the whole row (instead of
+ * updating an existing one) keeps this correct even when Stripe delivers
+ * "updated" before "checkout.session.completed", which it may do.
+ */
+async function syncSubscription(subscription: Stripe.Subscription, fallbackUserId?: string) {
+  const userId = (await resolveUserId(subscription)) ?? fallbackUserId
+  if (!userId) {
+    console.error(`No user found for Stripe subscription ${subscription.id}`)
+    return
+  }
+
+  const { error } = await supabaseAdmin
+    .from('subscriptions')
+    .upsert(buildSubscriptionRow(subscription, userId), { onConflict: 'stripe_subscription_id' })
+  // 23503: the user was deleted (account deletion cancels the subscription,
+  // which sends this event afterwards). Nothing is left to update.
+  if (error?.code === '23503') {
+    console.info(`Skipping subscription ${subscription.id}: its user no longer exists.`)
+    return
+  }
+  // Throwing returns a 500, so Stripe retries instead of the change being lost.
+  if (error) throw new Error(`Subscription sync failed: ${error.message}`)
+}
 
 export async function POST(request: NextRequest) {
   const body = await request.text()
@@ -36,103 +81,38 @@ export async function POST(request: NextRequest) {
 
   try {
     switch (event.type) {
-
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session
-        if (session.mode !== 'subscription') break
-
-        const userId = session.metadata?.supabase_user_id
-        const billingCycle = session.metadata?.billing_cycle as 'monthly' | 'yearly'
-        if (!userId) break
+        if (session.mode !== 'subscription' || !session.subscription) break
 
         const subscription = await stripe.subscriptions.retrieve(
-          session.subscription as string,
-          { expand: ['items.data.price'] }
+          typeof session.subscription === 'string' ? session.subscription : session.subscription.id,
+          { expand: ['items.data.price'] },
         )
-
-        const item = subscription.items.data[0]
-        const priceId = item.price.id
-        const amount = item.price.unit_amount! / 100
-        const periodStart = new Date((item as any).current_period_start * 1000).toISOString()
-        const periodEnd = new Date((item as any).current_period_end * 1000).toISOString()
-
-        await supabaseAdmin.from('subscriptions').upsert(
-          {
-            user_id: userId,
-            stripe_subscription_id: subscription.id,
-            stripe_price_id: priceId,
-            stripe_product_id: item.price.product as string,
-            plan_name: 'starter',
-            billing_cycle: billingCycle ?? 'monthly',
-            status: 'active',
-            amount,
-            currency: subscription.currency,
-            current_period_start: periodStart,
-            current_period_end: periodEnd,
-          },
-          { onConflict: 'stripe_subscription_id' }
-        )
+        await syncSubscription(subscription, session.metadata?.supabase_user_id)
         break
       }
 
-      case 'customer.subscription.updated': {
-        const subscription = event.data.object as Stripe.Subscription
-        const userId = subscription.metadata?.supabase_user_id
-        if (!userId) break
-
-        const item = subscription.items.data[0]
-        const periodStart = new Date((item as any).current_period_start * 1000).toISOString()
-        const periodEnd = new Date((item as any).current_period_end * 1000).toISOString()
-
-        const status = subscription.status as
-          | 'active'
-          | 'past_due'
-          | 'cancelled'
-          | 'unpaid'
-          | 'incomplete'
-          | 'trialing'
-
-        await supabaseAdmin
-          .from('subscriptions')
-          .update({
-            status,
-            current_period_start: periodStart,
-            current_period_end: periodEnd,
-            cancel_at_period_end: subscription.cancel_at_period_end,
-            cancelled_at: subscription.canceled_at
-              ? new Date(subscription.canceled_at * 1000).toISOString()
-              : null,
-          })
-          .eq('stripe_subscription_id', subscription.id)
-        break
-      }
-
+      case 'customer.subscription.created':
+      case 'customer.subscription.updated':
       case 'customer.subscription.deleted': {
-        const subscription = event.data.object as Stripe.Subscription
-
-        await supabaseAdmin
-          .from('subscriptions')
-          .update({
-            status: 'cancelled',
-            cancelled_at: new Date().toISOString(),
-          })
-          .eq('stripe_subscription_id', subscription.id)
+        await syncSubscription(event.data.object as Stripe.Subscription)
         break
       }
 
       case 'invoice.payment_failed': {
+        // Access changes arrive through customer.subscription.updated. Here we
+        // only record the failure so Settings can explain it.
         const invoice = event.data.object as Stripe.Invoice
-        const subscriptionId = (invoice as any).parent?.subscription_details?.subscription as string
-          ?? (invoice as any).subscription as string
+        const subscription = invoice.parent?.subscription_details?.subscription
+        const subscriptionId = typeof subscription === 'string' ? subscription : subscription?.id
         if (!subscriptionId) break
 
-        await supabaseAdmin
+        const { error } = await supabaseAdmin
           .from('subscriptions')
-          .update({
-            status: 'past_due',
-            last_payment_error: 'Payment failed',
-          })
+          .update({ last_payment_error: 'Payment failed' })
           .eq('stripe_subscription_id', subscriptionId)
+        if (error) throw new Error(`Payment failure update failed: ${error.message}`)
         break
       }
 

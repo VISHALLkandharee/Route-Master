@@ -2,6 +2,12 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { sendEmail } from '@/lib/email/sender'
 import { morningAgendaEmail, type AgendaJob } from '@/lib/email/templates'
+import { hasProductAccess } from '@/lib/subscription-access'
+import { SERIES_HORIZON_DAYS } from '@/lib/recurrence'
+
+// Schedule (vercel.json): once a day at 11:00 UTC, the only frequency the
+// Vercel Hobby plan allows. That is 6–7 AM Eastern and 3–4 AM Pacific, so it
+// is already "today" in every US time zone and arrives before the workday.
 
 // Resend's SDK is fine on Node; keep this route off the Edge runtime.
 export const runtime = 'nodejs'
@@ -28,10 +34,10 @@ type JobRow = {
   clients: { full_name: string } | { full_name: string }[] | null
 }
 
-function isBlocked(status: string, trialEndsAt: string): boolean {
-  if (status === 'cancelled' || status === 'unpaid') return true
-  if (status === 'trial' && new Date(trialEndsAt).getTime() < Date.now()) return true
-  return false
+function seriesTopUpDate(): string {
+  // One extra day covers users whose local date is ahead of UTC.
+  const until = new Date(Date.now() + (SERIES_HORIZON_DAYS + 1) * 24 * 60 * 60 * 1000)
+  return until.toISOString().slice(0, 10)
 }
 
 // "Today" in the user's own timezone, as YYYY-MM-DD (matches jobs.scheduled_date)
@@ -87,6 +93,20 @@ export async function GET(request: NextRequest) {
     { auth: { persistSession: false, autoRefreshToken: false } }
   )
 
+  // Keep repeating jobs filled to the planning horizon before building agendas,
+  // so today's agenda includes any visit the series just created.
+  let seriesVisitsCreated = 0
+  if (!dryRun) {
+    const { data: created, error: seriesError } = await supabase.rpc('extend_active_job_series', {
+      p_until: seriesTopUpDate(),
+    })
+    if (seriesError) {
+      console.error('[cron:morning-agenda] repeating job top-up failed:', seriesError.message)
+    } else {
+      seriesVisitsCreated = (created as number | null) ?? 0
+    }
+  }
+
   const { data: users, error: usersError } = await supabase
     .from('users')
     .select(
@@ -100,13 +120,13 @@ export async function GET(request: NextRequest) {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
-  const result = { checked: 0, sent: 0, skipped: 0, failed: 0, dryRun }
+  const result = { checked: 0, sent: 0, skipped: 0, failed: 0, dryRun, seriesVisitsCreated }
 
   for (const user of (users ?? []) as UserRow[]) {
     result.checked++
 
     const wantsAgenda = user.notification_preferences?.email_summary !== false
-    if (!wantsAgenda || isBlocked(user.subscription_status, user.trial_ends_at)) {
+    if (!wantsAgenda || !hasProductAccess(user.subscription_status, user.trial_ends_at)) {
       result.skipped++
       continue
     }

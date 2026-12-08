@@ -30,7 +30,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useUIStore } from "@/lib/store/ui-store";
-import { useJobsByDate, useUpdateJobStatus } from "@/lib/queries/jobs";
+import { useJobsByDate, useMarkTextSent, useUpdateJobStatus } from "@/lib/queries/jobs";
+import { smsHref } from "@/lib/sms/link";
+import { trackGoal } from "@/lib/analytics";
 import { useSupplies } from "@/lib/queries/supplies";
 import {
   useRouteByDate,
@@ -135,6 +137,8 @@ export default function RoutesPage() {
   const [smsReviewOpen, setSMSReviewOpen] = useState(false);
   const [smsReview, setSMSReview] = useState<SMSPreviewResult | null>(null);
   const [smsDrafts, setSMSDrafts] = useState<Record<string, string>>({});
+  const [phoneTextedJobIds, setPhoneTextedJobIds] = useState<string[]>([]);
+  const markTextSent = useMarkTextSent();
   const [supplyUsageOpen, setSupplyUsageOpen] = useState(false);
   const [supplyUsageJob, setSupplyUsageJob] = useState<{
     id: string;
@@ -177,6 +181,7 @@ export default function RoutesPage() {
       const preview = await prepareSMS.mutateAsync(selectedDate);
       setSMSReview(preview);
       setSMSDrafts(Object.fromEntries(preview.messages.map((item) => [item.jobId, item.message])));
+      setPhoneTextedJobIds([]);
       setSMSReviewOpen(true);
     } catch {
       // The mutation surfaces its server error as a toast.
@@ -203,6 +208,7 @@ export default function RoutesPage() {
           message: (smsDrafts[item.jobId] ?? "").trim(),
         })),
       });
+      trackGoal("arrival_texts_sent", { channel: "twilio" });
       setSMSReviewOpen(false);
       setSMSReview(null);
       setSMSDrafts({});
@@ -1046,8 +1052,8 @@ export default function RoutesPage() {
             </p>
           )}
           {smsReview?.deliveryMode === "unavailable" && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
-              Messages can be reviewed, but sending is unavailable until Twilio delivery is configured.
+            <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900" role="status">
+              Tap “Text from my phone” on each message. It opens your messaging app with the text ready, sent from your own number, which your clients already know.
             </p>
           )}
           {smsReview?.messages.length && !smsReview.etaAvailable && (
@@ -1065,6 +1071,10 @@ export default function RoutesPage() {
             {smsReview?.messages.map((item) => {
               const message = smsDrafts[item.jobId] ?? "";
               const hasOptOutText = message.trim().endsWith(OPT_OUT_SUFFIX.trim());
+              const automatic = smsReview.deliveryMode === "twilio";
+              const clientPhone = jobs?.find((job) => job.id === item.jobId)?.client?.phone;
+              const phoneHref = clientPhone ? smsHref(clientPhone, message.trim()) : null;
+              const textedFromPhone = phoneTextedJobIds.includes(item.jobId);
               return (
                 <section key={item.jobId} className="rounded-xl border p-4">
                   <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -1090,9 +1100,36 @@ export default function RoutesPage() {
                     onChange={(event) => setSMSDrafts((current) => ({ ...current, [item.jobId]: event.target.value }))}
                     aria-describedby={`sms-help-${item.jobId}`}
                   />
-                  <p id={`sms-help-${item.jobId}`} className={`mt-1 text-xs ${hasOptOutText ? "text-muted-foreground" : "text-red-700"}`}>
-                    {message.length}/{MAX_SMS_CHARACTERS} characters. Keep “{OPT_OUT_SUFFIX.trim()}” at the end.
+                  <p id={`sms-help-${item.jobId}`} className={`mt-1 text-xs ${hasOptOutText || !automatic ? "text-muted-foreground" : "text-red-700"}`}>
+                    {message.length}/{MAX_SMS_CHARACTERS} characters.
+                    {automatic ? ` Keep “${OPT_OUT_SUFFIX.trim()}” at the end.` : ""}
                   </p>
+                  {phoneHref && (
+                    <div className="mt-3 flex items-center gap-3">
+                      <a
+                        href={phoneHref}
+                        onClick={() => {
+                          if (!selectedDate || !message.trim()) return;
+                          setPhoneTextedJobIds((current) =>
+                            current.includes(item.jobId) ? current : [...current, item.jobId],
+                          );
+                          markTextSent.mutate({ id: item.jobId, date: selectedDate, message: message.trim() });
+                          trackGoal("arrival_texts_sent", { channel: "phone" });
+                        }}
+                      >
+                        <Button type="button" size="sm" variant={automatic ? "outline" : "default"}>
+                          <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
+                          Text from my phone
+                        </Button>
+                      </a>
+                      {textedFromPhone && (
+                        <span className="text-xs text-green-700 flex items-center gap-1">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Opened in Messages, marked as texted
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </section>
               );
             })}
@@ -1113,13 +1150,17 @@ export default function RoutesPage() {
           )}
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSMSReviewOpen(false)} disabled={sendSMS.isPending}>Cancel</Button>
-            <Button
-              onClick={handleSendReviewedTexts}
-              disabled={!reviewedMessagesAreValid || smsReview?.deliveryMode !== "twilio" || sendSMS.isPending}
-            >
-              {sendSMS.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending reviewed texts...</> : `Send ${smsReview?.messages.length ?? 0} reviewed text${smsReview?.messages.length === 1 ? "" : "s"}`}
+            <Button variant="outline" onClick={() => setSMSReviewOpen(false)} disabled={sendSMS.isPending}>
+              {smsReview?.deliveryMode === "twilio" ? "Cancel" : "Done"}
             </Button>
+            {smsReview?.deliveryMode === "twilio" && (
+              <Button
+                onClick={handleSendReviewedTexts}
+                disabled={!reviewedMessagesAreValid || sendSMS.isPending}
+              >
+                {sendSMS.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Sending reviewed texts...</> : `Send ${smsReview?.messages.length ?? 0} reviewed text${smsReview?.messages.length === 1 ? "" : "s"}`}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

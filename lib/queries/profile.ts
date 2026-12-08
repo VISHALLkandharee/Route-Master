@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { trackGoal } from '@/lib/analytics'
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -18,6 +19,7 @@ export interface UserProfile {
   timezone: string
   workday_start: string
   workday_end: string
+  review_url: string | null
   subscription_status: 'trial' | 'active' | 'past_due' | 'cancelled'
   trial_ends_at: string
   onboarding_completed: boolean
@@ -124,6 +126,7 @@ export function useCompleteOnboarding() {
 
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: profileQueryKey })
+      trackGoal('onboarding_completed')
       router.replace('/dashboard')
     },
     onError: (error) => {
@@ -143,6 +146,7 @@ interface UpdateProfileInput {
   timezone: string
   workday_start: string
   workday_end: string
+  review_url: string | null
 }
 
 export function useUpdateProfile() {

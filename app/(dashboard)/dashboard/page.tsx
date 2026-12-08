@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardStats } from "@/lib/queries/dashboard";
 import { PageTransition } from "@/components/dashboard/page-transition";
+import { RebookingCard } from "@/components/dashboard/rebooking-card";
 
 // ─── Count-up hook ─────────────────────────────────────────────
 
@@ -452,6 +453,18 @@ export default function DashboardPage() {
                 </p>
               </CardContent>
             </Card>
+          </motion.div>
+        )}
+
+        {/* Rebooking: clients due again, nearest to today's route first */}
+        {!isLoading && (data?.activeClients ?? 0) > 0 && (
+          <motion.div
+            variants={cardVariants}
+            initial="hidden"
+            animate="visible"
+            className="mb-6"
+          >
+            <RebookingCard />
           </motion.div>
         )}
 
