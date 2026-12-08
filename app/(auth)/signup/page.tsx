@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { PASSWORD_HINT, newPasswordSchema, passwordErrorMessage } from "@/lib/password";
 
 // ─── Zod Schema ───────────────────────────────────────────────
 
@@ -22,7 +23,7 @@ const signupSchema = z
   .object({
     fullName: z.string().min(2, "Full name must be at least 2 characters"),
     email: z.string().email("Enter a valid email address"),
-    password: z.string().min(6, "Password must be at least 6 characters"),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -119,7 +120,7 @@ export default function SignupPage() {
 
     if (error) {
       triggerShake();
-      toast.error(error.message);
+      toast.error(passwordErrorMessage(error));
       return;
     }
 
@@ -381,7 +382,7 @@ export default function SignupPage() {
                       <Input
                         id="password"
                         type={showPassword ? "text" : "password"}
-                        placeholder="Minimum 6 characters"
+                        placeholder="At least 8 characters"
                         autoComplete="new-password"
                         {...register("password")}
                         className={`pr-10 ${
@@ -417,6 +418,9 @@ export default function SignupPage() {
                         </motion.p>
                       )}
                     </AnimatePresence>
+                    {!errors.password && (
+                      <p className="text-xs text-gray-500">{PASSWORD_HINT}</p>
+                    )}
                   </div>
 
                   {/* Confirm Password */}

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { SET_PASSWORD_PATH, WEAK_PASSWORD_NOTICE } from "@/lib/password";
 
 // ─── Zod Schema ───────────────────────────────────────────────
 
@@ -70,7 +71,7 @@ export default function LoginPage() {
   // ─── Submit ─────────────────────────────────────────────────
 
   const onSubmit = async (data: LoginFormData) => {
-    const { error: signInError } = await supabase.auth.signInWithPassword({
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
       email: data.email,
       password: data.password,
     });
@@ -97,6 +98,12 @@ export default function LoginPage() {
     }
 
     toast.success("Welcome back!");
+    if (signInData.weakPassword) {
+      toast.info(WEAK_PASSWORD_NOTICE, {
+        duration: 15000,
+        action: { label: "Set new password", onClick: () => router.push(SET_PASSWORD_PATH) },
+      });
+    }
 
     if (!profile || !profile.onboarding_completed) {
       router.replace("/onboarding");

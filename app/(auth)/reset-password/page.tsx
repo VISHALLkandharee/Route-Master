@@ -13,10 +13,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { PASSWORD_HINT, newPasswordSchema, passwordErrorMessage } from "@/lib/password";
 
 const schema = z
   .object({
-    password: z.string().min(6, "Password must be at least 6 characters"),
+    password: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((d) => d.password === d.confirmPassword, {
@@ -42,7 +43,7 @@ export default function ResetPasswordPage() {
       password: data.password,
     });
     if (error) {
-      toast.error(error.message);
+      toast.error(passwordErrorMessage(error));
       return;
     }
     toast.success("Password updated successfully");
@@ -73,7 +74,7 @@ export default function ResetPasswordPage() {
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="Minimum 6 characters"
+                  placeholder="At least 8 characters"
                   {...register("password")}
                   className={`pr-10 ${errors.password ? "border-red-400" : ""}`}
                 />
@@ -89,10 +90,12 @@ export default function ResetPasswordPage() {
                   )}
                 </button>
               </div>
-              {errors.password && (
+              {errors.password ? (
                 <p className="text-red-500 text-xs">
                   {errors.password.message}
                 </p>
+              ) : (
+                <p className="text-xs text-gray-500">{PASSWORD_HINT}</p>
               )}
             </div>
 
