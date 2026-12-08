@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { createClient } from '@/lib/supabase/client'
 import { describeRepeat, seriesHorizon } from '@/lib/recurrence'
 import { trackGoal } from '@/lib/analytics'
+import type { PaymentMethod } from '@/lib/payments'
 import { toast } from 'sonner'
 
 export const jobsQueryKey = (date: string) => ['jobs', date] as const
@@ -79,6 +80,9 @@ export interface Job {
   completed_at: string | null
   visit_started_at: string | null
   series_id: string | null
+  paid_at: string | null
+  payment_method: PaymentMethod | null
+  payment_requested_at: string | null
   created_at: string
   updated_at: string
   client: {

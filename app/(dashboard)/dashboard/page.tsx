@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardStats } from "@/lib/queries/dashboard";
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { RebookingCard } from "@/components/dashboard/rebooking-card";
+import { UnpaidCard } from "@/components/dashboard/payments/unpaid-card";
 
 // ─── Count-up hook ─────────────────────────────────────────────
 
@@ -453,6 +454,18 @@ export default function DashboardPage() {
                 </p>
               </CardContent>
             </Card>
+          </motion.div>
+        )}
+
+        {/* Money still to collect from completed visits (hidden when none) */}
+        {!isLoading && (
+          <motion.div
+            variants={cardVariants}
+            initial="hidden"
+            animate="visible"
+            className="mb-6 empty:hidden"
+          >
+            <UnpaidCard />
           </motion.div>
         )}
 

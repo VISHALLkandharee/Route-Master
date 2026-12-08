@@ -15,6 +15,8 @@ import {
   FileText,
   PackageCheck,
   AlertTriangle,
+  DollarSign,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,6 +52,13 @@ import { StartLocationInput } from "@/components/dashboard/routes/start-location
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { getVisitDurationMinutes } from "@/lib/time/visit-duration";
 import { LogUsageSheet } from "@/components/dashboard/supplies/log-usage-sheet";
+import { useProfile } from "@/lib/queries/profile";
+import { PaymentBadge } from "@/components/dashboard/payments/payment-badge";
+import {
+  MarkPaidDialog,
+  type MarkPaidTarget,
+} from "@/components/dashboard/payments/mark-paid-dialog";
+import { useRequestPayment } from "@/components/dashboard/payments/use-request-payment";
 import {
   buildGoogleMapsDirectionsUrl,
   getGoogleMapsWaypointLimit,
@@ -139,6 +148,9 @@ export default function RoutesPage() {
   const [smsDrafts, setSMSDrafts] = useState<Record<string, string>>({});
   const [phoneTextedJobIds, setPhoneTextedJobIds] = useState<string[]>([]);
   const markTextSent = useMarkTextSent();
+  const { data: profile } = useProfile();
+  const requestPayment = useRequestPayment();
+  const [payingJob, setPayingJob] = useState<MarkPaidTarget | null>(null);
   const [supplyUsageOpen, setSupplyUsageOpen] = useState(false);
   const [supplyUsageJob, setSupplyUsageJob] = useState<{
     id: string;
@@ -835,6 +847,7 @@ export default function RoutesPage() {
                             SMS ✓
                           </span>
                         )}
+                        <PaymentBadge job={job} trackedSince={profile?.payments_tracked_since} />
                       </div>
                       <p className="text-xs text-gray-500 mt-0.5">
                         {job.client?.full_name} · {job.address}
@@ -887,6 +900,37 @@ export default function RoutesPage() {
                           <PackageCheck className="w-3.5 h-3.5 mr-1" />
                           <span className="hidden sm:inline">Supplies</span>
                         </Button>
+                      )}
+
+                      {isCompleted && !job.paid_at && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-green-200 text-green-700 hover:bg-green-50"
+                            onClick={() => requestPayment(job)}
+                            title="Text the client the total with your payment links"
+                          >
+                            <DollarSign className="w-3.5 h-3.5 mr-1" />
+                            {job.payment_requested_at ? "Remind" : "Request"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="bg-green-600 hover:bg-green-700"
+                            onClick={() =>
+                              setPayingJob({
+                                id: job.id,
+                                scheduled_date: job.scheduled_date,
+                                price: job.price,
+                                clientName: job.client?.full_name ?? job.title,
+                              })
+                            }
+                            title="Record how the client paid"
+                          >
+                            <Wallet className="w-3.5 h-3.5 mr-1" />
+                            Paid
+                          </Button>
+                        </>
                       )}
 
                       {!isCompleted && !isCancelled && (
@@ -1037,6 +1081,7 @@ export default function RoutesPage() {
         }}
         jobContext={supplyUsageJob}
       />
+      <MarkPaidDialog job={payingJob} onClose={() => setPayingJob(null)} />
       <Dialog open={smsReviewOpen} onOpenChange={setSMSReviewOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>

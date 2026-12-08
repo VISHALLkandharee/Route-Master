@@ -41,8 +41,16 @@ const jobSchema = z.object({
   scheduled_date: z.string().min(1, "Date is required"),
   scheduled_time: z.string().min(1, "Time is required"),
   latest_start_time: z.string(),
-  estimated_duration: z.number().min(15, "Minimum 15 minutes"),
-  price: z.number().optional(),
+  estimated_duration: z
+    .number({ error: "Enter the visit length in minutes" })
+    .min(15, "Minimum 15 minutes"),
+  // An empty price field means "no price". Without this, clearing the field
+  // produced NaN, failed validation and silently blocked saving.
+  price: z
+    .number({ error: "Enter a price like 85 or 85.50" })
+    .min(0, "Price can't be negative")
+    .max(100000, "Price looks too large")
+    .optional(),
   notes: z.string().optional(),
   repeat_weeks: z.number().int().min(0).max(52),
 }).refine(
@@ -352,9 +360,16 @@ export function JobFormSheet({
                 id="price"
                 type="number"
                 step="0.01"
+                min="0"
                 placeholder="0.00"
-                {...register("price", { valueAsNumber: true })}
+                {...register("price", {
+                  setValueAs: (v) =>
+                    v === "" || v === null || v === undefined ? undefined : Number(v),
+                })}
               />
+              {errors.price && (
+                <p className="text-red-500 text-xs">{errors.price.message}</p>
+              )}
             </div>
           </div>
 

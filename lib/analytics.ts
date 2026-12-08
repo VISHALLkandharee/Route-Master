@@ -4,7 +4,7 @@
  * loads are queued by the stub in the layout; without analytics this is a no-op.
  *
  * Funnel: signup → client_added → job_added → route_optimized →
- * arrival_texts_sent, plus rebooking/review actions that show retention.
+ * arrival_texts_sent, plus rebooking/review/payment actions that show retention.
  */
 export type GoalName =
   | 'signup'
@@ -16,6 +16,8 @@ export type GoalName =
   | 'arrival_texts_sent'
   | 'rebooking_text_opened'
   | 'review_request_opened'
+  | 'payment_request_opened'
+  | 'payment_recorded'
   | 'checkout_started'
 
 type DataFast = (goal: string, params?: Record<string, string>) => void

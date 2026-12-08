@@ -13,6 +13,7 @@ import {
   Bell,
   ShieldAlert,
   LogOut,
+  Wallet,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -45,6 +46,7 @@ import {
   useUpdateNotificationPreferences,
 } from "@/lib/queries/profile";
 import { PageTransition } from "@/components/dashboard/page-transition";
+import { PaymentSettingsForm } from "@/components/dashboard/settings/payment-settings-form";
 import { trackGoal } from "@/lib/analytics";
 
 // ─── Schema ───────────────────────────────────────────────────
@@ -616,9 +618,38 @@ function SettingsPageContent() {
           </Card>
         </motion.div>
 
+        {/* ── Section 2b: Getting paid ── */}
+        <motion.div
+          id="payments"
+          className="scroll-mt-20"
+          custom={2}
+          variants={sectionVariants}
+          initial="hidden"
+          animate="visible"
+        >
+          <Card className="border-gray-100">
+            <CardContent className="p-6">
+              <SectionHeading
+                icon={<Wallet className="w-4 h-4" />}
+                title="Getting Paid"
+                description="After a visit, text the client the total with these links. The amount is filled in for Venmo, Cash App and PayPal."
+              />
+              {isLoading || !profile ? (
+                <div className="space-y-4">
+                  {[...Array(2)].map((_, i) => (
+                    <div key={i} className="h-10 bg-gray-100 rounded-xl animate-pulse" />
+                  ))}
+                </div>
+              ) : (
+                <PaymentSettingsForm profile={profile} />
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
         {/* ── Section 3: Notifications ── */}
         <motion.div
-          custom={2}
+          custom={3}
           variants={sectionVariants}
           initial="hidden"
           animate="visible"
@@ -672,7 +703,7 @@ function SettingsPageContent() {
 
         {/* ── Section 4: Account ── */}
         <motion.div
-          custom={3}
+          custom={4}
           variants={sectionVariants}
           initial="hidden"
           animate="visible"

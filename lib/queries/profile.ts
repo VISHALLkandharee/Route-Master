@@ -20,6 +20,11 @@ export interface UserProfile {
   workday_start: string
   workday_end: string
   review_url: string | null
+  venmo_username: string | null
+  cashapp_cashtag: string | null
+  paypal_username: string | null
+  payment_url: string | null
+  payments_tracked_since: string
   subscription_status: 'trial' | 'active' | 'past_due' | 'cancelled'
   trial_ends_at: string
   onboarding_completed: boolean
@@ -233,6 +238,43 @@ export function useUpdateNotificationPreferences() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: profileQueryKey })
+    },
+  })
+}
+
+// ─── Update Payment Options ───────────────────────────────────
+
+export interface PaymentSettingsInput {
+  venmo_username: string | null
+  cashapp_cashtag: string | null
+  paypal_username: string | null
+  payment_url: string | null
+}
+
+export function useUpdatePaymentSettings() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (input: PaymentSettingsInput) => {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser()
+      if (userError || !user) {
+        throw new Error('Your session expired. Please log in again.')
+      }
+
+      const { error } = await supabase.from('users').update(input).eq('id', user.id)
+      if (error) throw error
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: profileQueryKey })
+      toast.success('Payment options saved')
+    },
+    onError: (error) => {
+      console.error('Payment settings update failed:', error)
+      toast.error('Failed to save payment options')
     },
   })
 }
