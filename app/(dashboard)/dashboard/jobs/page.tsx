@@ -18,6 +18,9 @@ import {
   Repeat,
   CalendarX,
   Star,
+  DollarSign,
+  Wallet,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +54,14 @@ import { JobFormSheet } from "@/components/dashboard/jobs/job-form-sheet";
 import { useProfile } from "@/lib/queries/profile";
 import { reviewRequestMessage, smsHref } from "@/lib/sms/link";
 import { trackGoal } from "@/lib/analytics";
+import { formatMoney } from "@/lib/payments";
+import { useMarkJobUnpaid } from "@/lib/queries/payments";
+import { PaymentBadge } from "@/components/dashboard/payments/payment-badge";
+import {
+  MarkPaidDialog,
+  type MarkPaidTarget,
+} from "@/components/dashboard/payments/mark-paid-dialog";
+import { useRequestPayment } from "@/components/dashboard/payments/use-request-payment";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useUIStore } from "@/lib/store/ui-store";
@@ -93,6 +104,9 @@ export default function JobsPage() {
   const stopSeries = useStopJobSeries();
   const { data: profile } = useProfile();
   const router = useRouter();
+  const requestPayment = useRequestPayment();
+  const markUnpaid = useMarkJobUnpaid();
+  const [payingJob, setPayingJob] = useState<MarkPaidTarget | null>(null);
 
   useEffect(() => {
     if (!selectedDate) {
@@ -289,6 +303,7 @@ export default function JobsPage() {
                         Repeats
                       </Badge>
                     )}
+                    <PaymentBadge job={job} trackedSince={profile?.payments_tracked_since} />
                   </div>
                   <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
                     <span>{job.client?.full_name}</span>
@@ -296,7 +311,7 @@ export default function JobsPage() {
                       <Phone className="w-3 h-3" />
                       {job.client?.phone}
                     </span>
-                    {job.price && <span>${job.price.toFixed(2)}</span>}
+                    {job.price != null && <span>{formatMoney(job.price)}</span>}
                   </div>
                 </div>
 
@@ -371,6 +386,37 @@ export default function JobsPage() {
                       </>
                     ) : (
                       <>
+                        {job.status === "completed" && !job.paid_at && (
+                          <>
+                            <DropdownMenuItem onClick={() => requestPayment(job)}>
+                              <DollarSign className="w-4 h-4 mr-2 text-green-600" />
+                              {job.payment_requested_at ? "Send payment reminder" : "Request payment"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                setPayingJob({
+                                  id: job.id,
+                                  scheduled_date: job.scheduled_date,
+                                  price: job.price,
+                                  clientName: job.client?.full_name ?? job.title,
+                                })
+                              }
+                            >
+                              <Wallet className="w-4 h-4 mr-2 text-green-600" />
+                              Mark as paid
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                        {job.paid_at && (
+                          <DropdownMenuItem
+                            onClick={() =>
+                              markUnpaid.mutate({ id: job.id, date: job.scheduled_date })
+                            }
+                          >
+                            <Undo2 className="w-4 h-4 mr-2 text-gray-500" />
+                            Mark as unpaid
+                          </DropdownMenuItem>
+                        )}
                         {job.status === "completed" && (
                           <DropdownMenuItem onClick={() => askForReview(job)}>
                             <Star className="w-4 h-4 mr-2 text-amber-500" />
@@ -419,6 +465,8 @@ export default function JobsPage() {
           defaultDate={selectedDate}
           defaultClientId={defaultClientId}
         />
+
+        <MarkPaidDialog job={payingJob} onClose={() => setPayingJob(null)} />
 
         <AlertDialog
           open={!!stoppingJob}
