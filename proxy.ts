@@ -10,20 +10,20 @@ function isPath(pathname: string, route: string) {
 }
 
 export async function proxy(request: NextRequest) {
-  const { supabaseResponse, user, supabase } = await updateSession(request)
+  const { supabaseResponse, userId, supabase } = await updateSession(request)
   const path = request.nextUrl.pathname
   const isProtectedRoute = PROTECTED_ROUTES.some((route) => isPath(path, route))
   const isAuthRoute = AUTH_ROUTES.some((route) => isPath(path, route))
 
-  if (isProtectedRoute && !user) {
+  if (isProtectedRoute && !userId) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  if (isAuthRoute && user) {
+  if (isAuthRoute && userId) {
     const { data: profile } = await supabase
       .from('users')
       .select('onboarding_completed')
-      .eq('id', user.id)
+      .eq('id', userId)
       .maybeSingle()
 
     // Keep the auth page available if the profile is still being created or
@@ -38,11 +38,11 @@ export async function proxy(request: NextRequest) {
 
   // Keep billing settings reachable so users can resolve account issues.
   if (
-    user &&
+    userId &&
     isPath(path, '/dashboard') &&
     !isPath(path, '/dashboard/settings')
   ) {
-    const access = await getSubscriptionAccess(supabase, user.id)
+    const access = await getSubscriptionAccess(supabase, userId)
 
     if (access.status === 'blocked') {
       return NextResponse.redirect(
@@ -60,8 +60,10 @@ export async function proxy(request: NextRequest) {
   return supabaseResponse
 }
 
+// Run only where a sign-in check changes what happens: the signed-in app and
+// the login/signup pages (which send signed-in users onward). Public pages,
+// static files and /api/* skip it; every API route checks sign-in itself, and
+// the browser's Supabase client keeps its own session fresh.
 export const config = {
-  matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
-  ],
+  matcher: ['/dashboard/:path*', '/onboarding/:path*', '/login', '/signup'],
 }
