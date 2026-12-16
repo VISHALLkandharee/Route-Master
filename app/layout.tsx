@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import Script from "next/script";
@@ -78,6 +78,17 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
+  // Name and status bar when added to an iPhone home screen (app/manifest.ts
+  // covers Android; app/apple-icon.png is the iPhone icon).
+  appleWebApp: {
+    capable: true,
+    title: "Routemaster",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#ffffff",
 };
 
 // ─── Root Layout ──────────────────────────────────────────────

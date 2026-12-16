@@ -29,9 +29,13 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // getClaims() refreshes an expired session like getUser() does, then checks
+  // the token's signature locally when the project uses asymmetric JWT signing
+  // keys, skipping a round trip to Supabase Auth on every request. With the
+  // legacy shared-secret keys it falls back to getUser(), so it is never less
+  // safe than before.
+  const { data } = await supabase.auth.getClaims()
+  const userId = typeof data?.claims?.sub === 'string' ? data.claims.sub : null
 
-  return { supabaseResponse, user, supabase }
+  return { supabaseResponse, userId, supabase }
 }
