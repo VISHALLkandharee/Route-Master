@@ -110,10 +110,10 @@ export default function TermsPage() {
           <p>
             Questions about these terms? Reach us at{" "}
             <a
-              href="mailto:support@yourdomain.com"
+              href="mailto:vk@vishallkumar.com"
               className="text-blue-600 underline"
             >
-              support@vishall.kandharee@gmail.com
+              vk@vishallkumar.com
             </a>
             .
           </p>

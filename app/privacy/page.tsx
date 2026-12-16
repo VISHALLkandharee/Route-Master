@@ -106,10 +106,10 @@ export default function PrivacyPage() {
           <p>
             Questions about your data? Reach us at{" "}
             <a
-              href="mailto:support@yourdomain.com"
+              href="mailto:vk@vishallkumar.com"
               className="text-blue-600 underline"
             >
-              support@yourdomain.com
+              vk@vishallkumar.com
             </a>
             .
           </p>
