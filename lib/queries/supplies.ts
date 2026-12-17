@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 
 export const suppliesQueryKey = ['supplies'] as const
@@ -70,13 +70,12 @@ export function useCreateSupply() {
 
   return useMutation({
     mutationFn: async (input: SupplyInput) => {
-      const { data: userData, error: userError } = await supabase.auth.getUser()
-      if (userError || !userData.user)
-        throw new Error('Your session expired. Please log in again.')
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) throw new Error('Your session expired. Please log in again.')
 
       const { data, error } = await supabase
         .from('supplies')
-        .insert({ ...input, user_id: userData.user.id })
+        .insert({ ...input, user_id: userId })
         .select()
         .single()
       if (error) throw error
@@ -98,8 +97,9 @@ export function useUpdateSupply() {
 
   return useMutation({
     mutationFn: async ({ id, ...input }: SupplyInput & { id: string }) => {
-      const { error: userError } = await supabase.auth.getUser()
-      if (userError) throw new Error('Your session expired. Please log in again.')
+      if (!(await getSignedInUserId(supabase))) {
+        throw new Error('Your session expired. Please log in again.')
+      }
 
       const { data, error } = await supabase
         .from('supplies')
@@ -134,8 +134,9 @@ export function useRestockSupply() {
       addQuantity: number
       currentQuantity: number
     }) => {
-      const { error: userError } = await supabase.auth.getUser()
-      if (userError) throw new Error('Your session expired. Please log in again.')
+      if (!(await getSignedInUserId(supabase))) {
+        throw new Error('Your session expired. Please log in again.')
+      }
 
       const { data, error } = await supabase
         .from('supplies')
@@ -162,8 +163,9 @@ export function useDeleteSupply() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error: userError } = await supabase.auth.getUser()
-      if (userError) throw new Error('Your session expired. Please log in again.')
+      if (!(await getSignedInUserId(supabase))) {
+        throw new Error('Your session expired. Please log in again.')
+      }
 
       const { error } = await supabase
         .from('supplies')
@@ -204,16 +206,15 @@ export function useLogSupplyUsage() {
       jobId: string
       entries: SupplyLogEntry[]
     }) => {
-      const { data: userData, error: userError } = await supabase.auth.getUser()
-      if (userError || !userData.user)
-        throw new Error('Your session expired. Please log in again.')
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) throw new Error('Your session expired. Please log in again.')
 
       const validEntries = entries.filter((e) => e.quantity > 0)
       if (validEntries.length === 0)
         throw new Error('Enter a quantity for at least one supply')
 
       const logs = validEntries.map((e) => ({
-        user_id: userData.user!.id,
+        user_id: userId,
         job_id: jobId,
         supply_id: e.supply_id,
         quantity: e.quantity,

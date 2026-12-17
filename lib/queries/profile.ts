@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { trackGoal } from '@/lib/analytics'
@@ -160,18 +160,15 @@ export function useUpdateProfile() {
 
   return useMutation({
     mutationFn: async (input: UpdateProfileInput) => {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
-      if (userError || !user) {
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) {
         throw new Error('Your session expired. Please log in again.')
       }
 
       const { error } = await supabase
         .from('users')
         .update(input)
-        .eq('id', user.id)
+        .eq('id', userId)
 
       if (error) throw error
     },
@@ -200,18 +197,15 @@ export function useUpdateNotificationPreferences() {
 
   return useMutation({
     mutationFn: async (preferences: NotificationPreferences) => {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
-      if (userError || !user) {
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) {
         throw new Error('Your session expired. Please log in again.')
       }
 
       const { error } = await supabase
         .from('users')
         .update({ notification_preferences: preferences })
-        .eq('id', user.id)
+        .eq('id', userId)
 
       if (error) throw error
     },
@@ -257,15 +251,12 @@ export function useUpdatePaymentSettings() {
 
   return useMutation({
     mutationFn: async (input: PaymentSettingsInput) => {
-      const {
-        data: { user },
-        error: userError,
-      } = await supabase.auth.getUser()
-      if (userError || !user) {
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) {
         throw new Error('Your session expired. Please log in again.')
       }
 
-      const { error } = await supabase.from('users').update(input).eq('id', user.id)
+      const { error } = await supabase.from('users').update(input).eq('id', userId)
       if (error) throw error
     },
     onSuccess: () => {

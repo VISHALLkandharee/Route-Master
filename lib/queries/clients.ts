@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { trackGoal } from '@/lib/analytics'
 import {
@@ -81,13 +81,13 @@ export function useCreateClient() {
 
   return useMutation({
     mutationFn: async (input: ClientInput) => {
-      const { data: userData, error: userError } = await supabase.auth.getUser()
-      if (userError || !userData.user) throw new Error('Not authenticated')
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) throw new Error('Not authenticated')
 
       // Save immediately — no geocoding wait
       const { data, error } = await supabase
         .from('clients')
-        .insert({ ...input, user_id: userData.user.id })
+        .insert({ ...input, user_id: userId })
         .select()
         .single()
 
@@ -130,8 +130,8 @@ export function useImportClients() {
         throw new Error(`Import up to ${MAX_CLIENT_IMPORT_ROWS} clients at a time.`)
       }
 
-      const { data: userData, error: userError } = await supabase.auth.getUser()
-      if (userError || !userData.user) throw new Error('Your session expired. Please log in again.')
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) throw new Error('Your session expired. Please log in again.')
 
       const { data: existing, error: existingError } = await supabase
         .from('clients')
@@ -163,7 +163,7 @@ export function useImportClients() {
 
       if (uniqueClients.length > 0) {
         const { error } = await supabase.from('clients').insert(
-          uniqueClients.map((client) => ({ ...client, user_id: userData.user.id })),
+          uniqueClients.map((client) => ({ ...client, user_id: userId })),
         )
         if (error) throw new Error('Could not import clients. No clients were added; please retry.')
       }

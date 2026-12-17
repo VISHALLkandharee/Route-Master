@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { describeRepeat, seriesHorizon } from '@/lib/recurrence'
 import { trackGoal } from '@/lib/analytics'
 import type { PaymentMethod } from '@/lib/payments'
@@ -140,8 +140,8 @@ export function useCreateJob() {
 
   return useMutation({
     mutationFn: async (input: JobInput) => {
-      const { data: userData, error: userError } = await supabase.auth.getUser()
-      if (userError || !userData.user) {
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) {
         throw new Error('Your session expired. Please log in again.')
       }
 
@@ -154,13 +154,13 @@ export function useCreateJob() {
       if (clientError || !client) throw new Error('Client not found')
 
       if (input.repeat_weeks && input.repeat_weeks > 0) {
-        return createRepeatingJob(supabase, userData.user.id, input)
+        return createRepeatingJob(supabase, userId, input)
       }
 
       const { data, error } = await supabase
         .from('jobs')
         .insert({
-          user_id: userData.user.id,
+          user_id: userId,
           client_id: input.client_id,
           title: input.title,
           scheduled_date: input.scheduled_date,
@@ -210,8 +210,9 @@ export function useUpdateJob() {
 
   return useMutation({
     mutationFn: async ({ id, ...input }: JobInput & { id: string }) => {
-      const { error: userError } = await supabase.auth.getUser()
-      if (userError) throw new Error('Your session expired. Please log in again.')
+      if (!(await getSignedInUserId(supabase))) {
+        throw new Error('Your session expired. Please log in again.')
+      }
 
       const { data, error } = await supabase
         .from('jobs')
@@ -260,8 +261,9 @@ export function useUpdateJobStatus() {
       status,
       date,
     }: { id: string; status: Job['status']; date: string }) => {
-      const { error: userError } = await supabase.auth.getUser()
-      if (userError) throw new Error('Your session expired. Please log in again.')
+      if (!(await getSignedInUserId(supabase))) {
+        throw new Error('Your session expired. Please log in again.')
+      }
 
       const { error } = await supabase.rpc('update_job_status_and_route', {
         p_job_id: id,
@@ -374,8 +376,9 @@ export function useDeleteJob() {
 
   return useMutation({
     mutationFn: async ({ id }: { id: string; date: string }) => {
-      const { error: userError } = await supabase.auth.getUser()
-      if (userError) throw new Error('Your session expired. Please log in again.')
+      if (!(await getSignedInUserId(supabase))) {
+        throw new Error('Your session expired. Please log in again.')
+      }
 
       const { error } = await supabase
         .from('jobs')
