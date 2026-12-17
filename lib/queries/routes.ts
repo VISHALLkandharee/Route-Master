@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { jobsQueryKey } from './jobs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
+import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { trackGoal } from '@/lib/analytics'
 
@@ -378,8 +378,9 @@ export function useStartDay() {
 
   return useMutation({
     mutationFn: async (date: string) => {
-      const { data: userData, error: userError } = await supabase.auth.getUser()
-      if (userError || !userData.user) throw new Error('Your session expired. Please log in again.')
+      if (!(await getSignedInUserId(supabase))) {
+        throw new Error('Your session expired. Please log in again.')
+      }
 
       const { data: startedRoute, error } = await supabase
         .from('routes')
