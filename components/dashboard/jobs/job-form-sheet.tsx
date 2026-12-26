@@ -26,6 +26,7 @@ import {
 import { format, parseISO } from "date-fns";
 import { useClients } from "@/lib/queries/clients";
 import { useCreateJob, useUpdateJob, type Job } from "@/lib/queries/jobs";
+import { titleForNewClient } from "@/lib/visit-client-change";
 import { REPEAT_OPTIONS, seriesDates, seriesHorizon } from "@/lib/recurrence";
 
 const SERVICE_TYPE_LABELS: Record<string, string> = {
@@ -191,15 +192,20 @@ export function JobFormSheet({
                 <Select
                   value={field.value}
                   onValueChange={(value) => {
-                    field.onChange(value);
-                    if (!isEdit && !getValues("title")) {
-                      const client = clients?.find((c) => c.id === value);
-                      if (client) {
-                        const label =
-                          SERVICE_TYPE_LABELS[client.service_type] ?? "Service";
-                        setValue("title", `${label} — ${client.full_name}`);
-                      }
+                    const suggestion = (id: string) => {
+                      const client = clients?.find((c) => c.id === id);
+                      return client
+                        ? `${SERVICE_TYPE_LABELS[client.service_type] ?? "Service"} — ${client.full_name}`
+                        : null;
+                    };
+                    const next = suggestion(value);
+                    if (next) {
+                      setValue(
+                        "title",
+                        titleForNewClient(getValues("title"), suggestion(field.value), next),
+                      );
                     }
+                    field.onChange(value);
                   }}
                 >
                   <SelectTrigger

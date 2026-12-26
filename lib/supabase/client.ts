@@ -1,4 +1,6 @@
 import { createBrowserClient } from '@supabase/ssr'
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
+import { reportSignedInUser } from '@/lib/session-user'
 
 let client: ReturnType<typeof createBrowserClient> | null = null
 
@@ -9,6 +11,12 @@ export function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   )
+
+  if (typeof window !== 'undefined') {
+    client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+      reportSignedInUser(session?.user.id ?? null)
+    })
+  }
 
   return client
 }

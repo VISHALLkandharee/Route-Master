@@ -3,6 +3,9 @@ import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import stripe from '@/lib/stripe'
 import { getAppUrl } from '@/lib/app-url'
+import { hasOpenSubscription } from '@/lib/billing'
+
+const CHECKOUT_FAILED = 'Could not start checkout. You have not been charged. Please try again.'
 
 const supabaseAdmin = createAdminClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -52,14 +55,43 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
   }
 
+  // Without this catch a Stripe error became an empty 500 page, and the
+  // Upgrade button did nothing.
+  try {
+    return await startCheckout(userData.user.id, profile, priceId, billingCycle as 'monthly' | 'yearly')
+  } catch (error) {
+    console.error('Could not start checkout:', error)
+    return NextResponse.json({ error: CHECKOUT_FAILED }, { status: 502 })
+  }
+}
+
+async function startCheckout(
+  userId: string,
+  profile: { full_name: string; email: string; stripe_customer_id: string | null },
+  priceId: string,
+  billingCycle: 'monthly' | 'yearly',
+) {
   // Reuse existing Stripe customer or create a new one
   let customerId = profile.stripe_customer_id
 
-  if (!customerId) {
+  if (customerId) {
+    // Ask Stripe, not our copy, so a late webhook can't lead to paying twice.
+    const existing = await stripe.subscriptions.list({
+      customer: customerId,
+      status: 'all',
+      limit: 100,
+    })
+    if (hasOpenSubscription(existing.data)) {
+      return NextResponse.json(
+        { error: 'You already have a subscription. Refresh this page to manage it, and contact support if you still see Upgrade.' },
+        { status: 409 },
+      )
+    }
+  } else {
     const customer = await stripe.customers.create({
       email: profile.email,
       name: profile.full_name,
-      metadata: { supabase_user_id: userData.user.id },
+      metadata: { supabase_user_id: userId },
     })
     customerId = customer.id
 
@@ -69,10 +101,10 @@ export async function POST(request: NextRequest) {
     const { error: saveError } = await supabaseAdmin
       .from('users')
       .update({ stripe_customer_id: customerId })
-      .eq('id', userData.user.id)
+      .eq('id', userId)
     if (saveError) {
       console.error('Could not save Stripe customer:', saveError.message)
-      return NextResponse.json({ error: 'Could not start checkout. Please try again.' }, { status: 500 })
+      return NextResponse.json({ error: CHECKOUT_FAILED }, { status: 500 })
     }
   }
 
@@ -85,12 +117,12 @@ export async function POST(request: NextRequest) {
     success_url: `${baseUrl}/dashboard/settings?billing=success`,
     cancel_url: `${baseUrl}/dashboard/settings?billing=cancelled`,
     metadata: {
-      supabase_user_id: userData.user.id,
-      billing_cycle: billingCycle as 'monthly' | 'yearly',
+      supabase_user_id: userId,
+      billing_cycle: billingCycle,
     },
     subscription_data: {
       metadata: {
-        supabase_user_id: userData.user.id,
+        supabase_user_id: userId,
       },
     },
   })

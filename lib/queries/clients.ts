@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { format, parseISO } from 'date-fns'
 import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { trackGoal } from '@/lib/analytics'
@@ -53,6 +54,49 @@ async function geocodeClientAddress(address: string): Promise<{ latitude: number
   }
 }
 
+const ADDRESS_NOT_FOUND =
+  "Saved, but the map couldn't find this address. Check it for typos. Until then, Navigate uses the address as typed."
+
+/** A client's address and visits are shown on every one of these screens. */
+function refreshClientData(queryClient: QueryClient) {
+  for (const key of ['clients', 'jobs', 'routes', 'rebooking', 'dashboard']) {
+    queryClient.invalidateQueries({ queryKey: [key] })
+  }
+}
+
+const localToday = () => format(new Date(), 'yyyy-MM-dd')
+
+/**
+ * Give a client's upcoming visits their new address. The database trigger
+ * does this too, but skips days whose route is already planned, which would
+ * send the user to the old address. Returns the planned days that changed.
+ */
+async function moveUpcomingVisits(
+  supabase: ReturnType<typeof createClient>,
+  clientId: string,
+  location: { address: string; latitude: number | null; longitude: number | null },
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('jobs')
+    .update(location)
+    .eq('client_id', clientId)
+    .eq('status', 'pending')
+    .is('deleted_at', null)
+    .gte('scheduled_date', localToday())
+    .select('scheduled_date')
+  if (error) throw error
+
+  const dates = [...new Set(((data ?? []) as { scheduled_date: string }[]).map((job) => job.scheduled_date))]
+  if (dates.length === 0) return []
+  const { data: routes } = await supabase
+    .from('routes')
+    .select('scheduled_date')
+    .in('scheduled_date', dates)
+    .in('status', ['optimized', 'in_progress'])
+    .is('deleted_at', null)
+  return ((routes ?? []) as { scheduled_date: string }[]).map((route) => route.scheduled_date).sort()
+}
+
 // ─── Read ─────────────────────────────────────────────────────
 
 export function useClients() {
@@ -103,6 +147,8 @@ export function useCreateClient() {
             .then(() => {
               queryClient.invalidateQueries({ queryKey: clientsQueryKey })
             })
+        } else {
+          toast.warning(ADDRESS_NOT_FOUND, { duration: 10000 })
         }
       })
 
@@ -194,38 +240,60 @@ export function useUpdateClient() {
 
       const addressChanged = existing?.address !== input.address
 
-      // Save immediately
+      // Save immediately. A new address drops the old map position in the same
+      // write, so directions can never lead to the previous address.
       const { data, error } = await supabase
         .from('clients')
-        .update(input)
+        .update(addressChanged ? { ...input, latitude: null, longitude: null } : input)
         .eq('id', id)
         .select()
         .single()
 
       if (error) throw error
 
-      // Geocode in background only if address changed
       if (addressChanged) {
-        geocodeClientAddress(input.address).then(({ latitude, longitude }) => {
-          if (latitude && longitude) {
-            supabase
+        const plannedDays = await moveUpcomingVisits(supabase, id, {
+          address: input.address,
+          latitude: null,
+          longitude: null,
+        })
+        if (plannedDays.length > 0) {
+          const days = plannedDays.map((day) => format(parseISO(day), 'MMM d')).join(', ')
+          toast.warning(`The route for ${days} was planned with the old address. Optimize it again.`, {
+            duration: 10000,
+          })
+        }
+
+        // Find the new position in the background.
+        geocodeClientAddress(input.address)
+          .then(async ({ latitude, longitude }) => {
+            if (!latitude || !longitude) {
+              toast.warning(ADDRESS_NOT_FOUND, { duration: 10000 })
+              return
+            }
+            // Skip if the address was edited again while this lookup ran.
+            const { data: current, error: positionError } = await supabase
               .from('clients')
               .update({ latitude, longitude })
               .eq('id', id)
-              .then(() => {
-                queryClient.invalidateQueries({ queryKey: clientsQueryKey })
-              })
-          }
-        })
+              .eq('address', input.address)
+              .select('id')
+              .maybeSingle()
+            if (positionError) throw positionError
+            if (!current) return
+            await moveUpcomingVisits(supabase, id, { address: input.address, latitude, longitude })
+          })
+          .catch((err) => console.error('Could not save the new map position:', err))
+          .finally(() => refreshClientData(queryClient))
       }
 
       return data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: clientsQueryKey })
       toast.success('Client updated successfully')
     },
     onError: () => toast.error('Failed to update client'),
+    onSettled: () => refreshClientData(queryClient),
   })
 }
 
@@ -237,12 +305,32 @@ export function useDeleteClient() {
 
   return useMutation({
     mutationFn: async (id: string) => {
+      // The client goes last: if a step fails, they stay in the list and
+      // deleting them again finishes the job.
+      const { error: seriesError } = await supabase
+        .from('job_series')
+        .update({ active: false })
+        .eq('client_id', id)
+        .eq('active', true)
+      if (seriesError) throw seriesError
+
+      const { data: removed, error: visitsError } = await supabase
+        .from('jobs')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('client_id', id)
+        .eq('status', 'pending')
+        .is('deleted_at', null)
+        .gte('scheduled_date', localToday())
+        .select('id')
+      if (visitsError) throw visitsError
+
       const { error } = await supabase
         .from('clients')
         .update({ deleted_at: new Date().toISOString() })
         .eq('id', id)
-
       if (error) throw error
+
+      return removed?.length ?? 0
     },
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: clientsQueryKey })
@@ -260,11 +348,13 @@ export function useDeleteClient() {
       }
       toast.error('Failed to delete client')
     },
-    onSuccess: () => {
-      toast.success('Client deleted')
+    onSuccess: (removedVisits) => {
+      toast.success(
+        removedVisits === 0
+          ? 'Client deleted'
+          : `Client deleted. ${removedVisits} upcoming visit${removedVisits === 1 ? '' : 's'} removed.`,
+      )
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: clientsQueryKey })
-    },
+    onSettled: () => refreshClientData(queryClient),
   })
 }

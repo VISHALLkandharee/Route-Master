@@ -2,7 +2,8 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { onSignedInUserChange } from "@/lib/session-user";
 
 export default function QueryProvider({
   children,
@@ -20,6 +21,13 @@ export default function QueryProvider({
           },
         },
       }),
+  );
+
+  // This provider outlives sign-out, so without this the next person to sign in
+  // on the same tab would see the previous account's clients and schedule.
+  useEffect(
+    () => onSignedInUserChange(() => queryClient.clear()),
+    [queryClient],
   );
 
   return (

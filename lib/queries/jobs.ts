@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { describeRepeat, seriesHorizon } from '@/lib/recurrence'
 import { trackGoal } from '@/lib/analytics'
+import { visitFieldsForNewClient } from '@/lib/visit-client-change'
 import type { PaymentMethod } from '@/lib/payments'
 import { toast } from 'sonner'
 
@@ -214,9 +215,30 @@ export function useUpdateJob() {
         throw new Error('Your session expired. Please log in again.')
       }
 
+      const { data: saved, error: savedError } = await supabase
+        .from('jobs')
+        .select('client_id')
+        .eq('id', id)
+        .single()
+      if (savedError || !saved) throw new Error('This job could not be found.')
+
+      // A visit holds its own copy of the address. Giving it to another client
+      // must bring that client's address, or directions lead to the first one.
+      let newClientFields = {}
+      if (saved.client_id !== input.client_id) {
+        const { data: client, error: clientError } = await supabase
+          .from('clients')
+          .select('address, latitude, longitude')
+          .eq('id', input.client_id)
+          .single()
+        if (clientError || !client) throw new Error('Client not found')
+        newClientFields = visitFieldsForNewClient(client)
+      }
+
       const { data, error } = await supabase
         .from('jobs')
         .update({
+          ...newClientFields,
           client_id: input.client_id,
           title: input.title,
           scheduled_date: input.scheduled_date,
