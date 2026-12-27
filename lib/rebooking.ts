@@ -33,6 +33,9 @@ export interface ClientForRebooking {
   service_type: ServiceType
   latitude: number | null
   longitude: number | null
+  /** Set by the user or an import; see 20261228000002_client_last_visit.sql. */
+  last_visit_on?: string | null
+  repeat_weeks?: number | null
   pets?: Pick<Pet, 'name' | 'deleted_at' | 'created_at'>[]
 }
 
@@ -71,13 +74,35 @@ export function distanceKm(a: Point, b: Point): number {
   return 2 * radius * Math.asin(Math.sqrt(h))
 }
 
-/** A client's own rhythm when they have at least two past visits, else the service default. */
+/** What the user set, else the client's own rhythm after two past visits, else the service default. */
 export function cycleDaysFor(client: ClientForRebooking, stats: ClientVisitStats): number {
+  if (client.repeat_weeks) return client.repeat_weeks * 7
   const measured = stats.typical_gap_days
   if (stats.past_visits >= 2 && measured && measured > 0) {
     return Math.min(Math.max(measured, 7), 120)
   }
   return DEFAULT_CYCLE_DAYS[client.service_type] ?? DEFAULT_CYCLE_DAYS.other
+}
+
+/** The later of the last visit in Routemaster and the date saved on the client. */
+export function lastVisitFor(
+  client: Pick<ClientForRebooking, 'last_visit_on'>,
+  stats: Pick<ClientVisitStats, 'last_visit'> | undefined,
+): string | null {
+  const dates = [stats?.last_visit, client.last_visit_on].filter((date): date is string => !!date)
+  return dates.sort().at(-1) ?? null
+}
+
+/** Clients we can say nothing about: no visit, nothing booked, no saved date. */
+export function clientsWithoutLastVisit<T extends ClientForRebooking>(
+  clients: T[],
+  stats: ClientVisitStats[],
+): T[] {
+  const statsByClient = new Map(stats.map((row) => [row.client_id, row]))
+  return clients.filter((client) => {
+    const row = statsByClient.get(client.id)
+    return !row?.next_visit && !lastVisitFor(client, row)
+  })
 }
 
 /**
@@ -98,10 +123,11 @@ export function findRebookingSuggestions(
 
   for (const client of clients) {
     const row = statsByClient.get(client.id)
-    if (!row?.last_visit || row.next_visit) continue
+    const lastVisit = lastVisitFor(client, row)
+    if (!row || !lastVisit || row.next_visit) continue
 
     const cycleDays = cycleDaysFor(client, row)
-    const daysSince = differenceInCalendarDays(todayDate, parseISO(row.last_visit))
+    const daysSince = differenceInCalendarDays(todayDate, parseISO(lastVisit))
     const daysOverdue = daysSince - cycleDays
     if (daysOverdue < -DUE_SOON_DAYS || daysOverdue > MAX_OVERDUE_DAYS) continue
 
@@ -118,7 +144,7 @@ export function findRebookingSuggestions(
 
     suggestions.push({
       client,
-      lastVisit: row.last_visit,
+      lastVisit,
       cycleDays,
       daysOverdue,
       distanceKm: nearest,

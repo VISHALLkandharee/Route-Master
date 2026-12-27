@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { createClient } from '@/lib/supabase/client'
 import {
+  clientsWithoutLastVisit,
   findRebookingSuggestions,
   type ClientForRebooking,
   type ClientVisitStats,
@@ -13,6 +14,8 @@ export const rebookingQueryKey = ['rebooking'] as const
 
 export interface RebookingData {
   suggestions: RebookingSuggestion[]
+  /** Clients left out because we don't know when they were last seen. */
+  withoutLastVisit: { id: string; full_name: string }[]
   businessName: string
   hasRouteToday: boolean
 }
@@ -29,7 +32,7 @@ export function useRebookingSuggestions() {
         supabase.rpc('client_visit_stats', { p_today: today }),
         supabase
           .from('clients')
-          .select('id, full_name, phone, service_type, latitude, longitude, pets(name, deleted_at, created_at)')
+          .select('id, full_name, phone, service_type, latitude, longitude, last_visit_on, repeat_weeks, pets(name, deleted_at, created_at)')
           .is('deleted_at', null),
         supabase
           .from('jobs')
@@ -49,10 +52,16 @@ export function useRebookingSuggestions() {
         .filter((job) => job.latitude !== null && job.longitude !== null)
         .map((job) => ({ latitude: Number(job.latitude), longitude: Number(job.longitude) }))
 
+      const clients = (clientsResult.data ?? []) as unknown as ClientForRebooking[]
+      const stats = (statsResult.data ?? []) as ClientVisitStats[]
+
       return {
+        withoutLastVisit: clientsWithoutLastVisit(clients, stats)
+          .map(({ id, full_name }) => ({ id, full_name }))
+          .sort((a, b) => a.full_name.localeCompare(b.full_name)),
         suggestions: findRebookingSuggestions(
-          (clientsResult.data ?? []) as ClientForRebooking[],
-          (statsResult.data ?? []) as ClientVisitStats[],
+          clients,
+          stats,
           today,
           todayStops,
         ),

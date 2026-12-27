@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
 import { CalendarPlus, MapPin, MessageSquare, Sparkles } from "lucide-react";
@@ -10,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useRebookingSuggestions } from "@/lib/queries/rebooking";
 import { rebookingMessage, type RebookingSuggestion } from "@/lib/rebooking";
 import { smsHref } from "@/lib/sms/link";
+import { LastVisitDialog } from "@/components/dashboard/clients/last-visit-dialog";
 import { trackGoal } from "@/lib/analytics";
 
 function dueLabel(s: RebookingSuggestion) {
@@ -24,6 +26,9 @@ function dueLabel(s: RebookingSuggestion) {
  */
 export function RebookingCard() {
   const { data, isLoading, isError } = useRebookingSuggestions();
+  // Kept while the list is open: it shrinks as soon as the dates are saved.
+  const [askingAbout, setAskingAbout] = useState<{ id: string; full_name: string }[]>([]);
+  const unknown = data?.withoutLastVisit ?? [];
 
   if (isError) return null;
 
@@ -100,6 +105,23 @@ export function RebookingCard() {
             })}
           </ul>
         )}
+
+        {unknown.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-3">
+            <p className="text-xs text-gray-700">
+              {unknown.length} client{unknown.length === 1 ? " has" : "s have"} no last visit yet, so we
+              can’t tell when {unknown.length === 1 ? "they’re" : "each one is"} due.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => setAskingAbout(unknown)}>
+              Add last visits
+            </Button>
+          </div>
+        )}
+        <LastVisitDialog
+          open={askingAbout.length > 0}
+          clients={askingAbout}
+          onClose={() => setAskingAbout([])}
+        />
       </CardContent>
     </Card>
   );

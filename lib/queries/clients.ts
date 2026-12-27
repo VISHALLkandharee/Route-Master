@@ -25,6 +25,8 @@ export interface Client {
   service_type: 'pet_grooming' | 'pool_cleaning' | 'auto_detailing' | 'other'
   metadata: Record<string, unknown>
   notes: string | null
+  last_visit_on: string | null
+  repeat_weeks: number | null
   pets: Pet[]
   created_at: string
   updated_at: string
@@ -38,6 +40,8 @@ export interface ClientInput {
   preferred_contact: 'sms' | 'call' | 'none'
   service_type: 'pet_grooming' | 'pool_cleaning' | 'auto_detailing' | 'other'
   notes?: string
+  last_visit_on?: string | null
+  repeat_weeks?: number | null
   /** The client's full list of pets. Left out: pets are not touched. */
   pets?: PetInput[]
   /** Pets the user took off this client in the form. */
@@ -215,7 +219,7 @@ export function useCreateClient() {
       return data
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: clientsQueryKey })
+      refreshClientData(queryClient)
       trackGoal('client_added')
       toast.success('Client added successfully')
     },
@@ -223,6 +227,12 @@ export function useCreateClient() {
       toast.error('Failed to add client')
     },
   })
+}
+
+export interface ImportedClientRef {
+  id: string
+  full_name: string
+  last_visit_on: string | null
 }
 
 export function useImportClients() {
@@ -281,6 +291,7 @@ export function useImportClients() {
         if (phone) knownPhones.add(phone)
       }
 
+      let importedClients: ImportedClientRef[] = []
       if (uniqueClients.length > 0) {
         const rows = uniqueClients.map((client) => ({ ...client, id: crypto.randomUUID(), user_id: userId }))
         const { error } = await supabase.from('clients').insert(
@@ -288,6 +299,8 @@ export function useImportClients() {
           rows.map(({ pets, ...client }) => client),
         )
         if (error) throw new Error('Could not import clients. No clients were added; please retry.')
+
+        importedClients = rows.map(({ id, full_name, last_visit_on }) => ({ id, full_name, last_visit_on }))
 
         const now = Date.now()
         const pets = rows.flatMap((client) =>
@@ -309,13 +322,44 @@ export function useImportClients() {
         }
       }
 
-      return { imported: uniqueClients.length, skipped }
+      return {
+        imported: uniqueClients.length,
+        skipped,
+        clients: importedClients,
+      }
     },
     onSuccess: ({ imported, skipped }) => {
-      queryClient.invalidateQueries({ queryKey: clientsQueryKey })
+      refreshClientData(queryClient)
       toast.success(`${imported} client${imported === 1 ? '' : 's'} imported${skipped ? `, ${skipped} duplicate${skipped === 1 ? '' : 's'} skipped` : ''}.`)
     },
     onError: (error: Error) => toast.error(error.message || 'Could not import clients.'),
+  })
+}
+
+// ─── Last visits, several clients at once ─────────────────────
+
+export function useSaveLastVisits() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (dates: { id: string; last_visit_on: string }[]) => {
+      const idsByDate = new Map<string, string[]>()
+      for (const { id, last_visit_on } of dates) {
+        idsByDate.set(last_visit_on, [...(idsByDate.get(last_visit_on) ?? []), id])
+      }
+      for (const [last_visit_on, ids] of idsByDate) {
+        const { error } = await supabase.from('clients').update({ last_visit_on }).in('id', ids)
+        if (error) throw error
+      }
+      return dates.length
+    },
+    onSuccess: (count) => toast.success(`Last visit saved for ${count} client${count === 1 ? '' : 's'}.`),
+    onError: (error) => {
+      console.error('Could not save last visits:', error)
+      toast.error('Some last visits could not be saved. Please try again.')
+    },
+    onSettled: () => refreshClientData(queryClient),
   })
 }
 

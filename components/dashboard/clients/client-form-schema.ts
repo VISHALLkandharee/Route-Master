@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { z } from "zod";
 import type { Pet, PetInput, PetSize } from "@/lib/pets";
 
@@ -32,6 +33,12 @@ export const clientSchema = z.object({
     message: "Please select a contact preference",
   }),
   notes: z.string().optional(),
+  last_visit_on: z
+    .string()
+    .refine((value) => !value || /^20\d{2}-\d{2}-\d{2}$/.test(value), "Check the year of this date")
+    .refine((value) => value <= format(new Date(), "yyyy-MM-dd"), "The last visit can't be in the future"),
+  /** 0: not set. */
+  repeat_weeks: z.number().int().min(0).max(52),
   pets: z.array(petSchema),
 });
 
@@ -55,6 +62,8 @@ export const EMPTY_CLIENT: ClientFormData = {
   service_type: "" as ClientFormData["service_type"],
   preferred_contact: "none",
   notes: "",
+  last_visit_on: "",
+  repeat_weeks: 0,
   pets: [],
 };
 

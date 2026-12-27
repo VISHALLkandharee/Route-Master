@@ -30,6 +30,7 @@ import {
 } from "@/lib/queries/clients";
 import { profileQueryKey, useProfile, type UserProfile } from "@/lib/queries/profile";
 import { activePets } from "@/lib/pets";
+import { REPEAT_OPTIONS } from "@/lib/recurrence";
 import { PetFields } from "./pet-fields";
 import {
   clientSchema,
@@ -51,6 +52,19 @@ const SERVICE_TYPE_LABELS: Record<string, string> = {
   auto_detailing: "Auto Detailing",
   other: "Other",
 };
+
+/** An import can bring a rhythm that is not on the list, such as 5 weeks. */
+function comesBackOptions(current: number) {
+  const weeks = REPEAT_OPTIONS.filter((option) => option.value > 0).map((option) => ({
+    value: option.value as number,
+    label: option.label as string,
+  }));
+  if (current > 0 && !weeks.some((option) => option.value === current)) {
+    weeks.push({ value: current, label: `Every ${current} weeks` });
+    weeks.sort((a, b) => a.value - b.value);
+  }
+  return [{ value: 0, label: "Work it out for me" }, ...weeks];
+}
 
 export function ClientFormSheet({
   open,
@@ -86,6 +100,8 @@ export function ClientFormSheet({
             service_type: client.service_type,
             preferred_contact: client.preferred_contact,
             notes: client.notes ?? "",
+            last_visit_on: client.last_visit_on ?? "",
+            repeat_weeks: client.repeat_weeks ?? 0,
             pets: activePets(client.pets).map(petToForm),
           }
         : {
@@ -112,6 +128,8 @@ export function ClientFormSheet({
     const payload = {
       ...data,
       email: data.email || undefined,
+      last_visit_on: data.last_visit_on || null,
+      repeat_weeks: data.repeat_weeks || null,
       pets: data.pets.map(petFromForm),
       removed_pet_ids: activePets(client?.pets)
         .map((pet) => pet.id)
@@ -241,6 +259,43 @@ export function ClientFormSheet({
                 </Select>
               )}
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="last_visit_on">Last visit (optional)</Label>
+              <Input id="last_visit_on" type="date" {...register("last_visit_on")} />
+              {errors.last_visit_on && (
+                <p className="text-red-500 text-xs">{errors.last_visit_on.message}</p>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="client_repeat_weeks">Comes back</Label>
+              <Controller
+                name="repeat_weeks"
+                control={control}
+                render={({ field }) => (
+                  <Select
+                    value={String(field.value)}
+                    onValueChange={(value) => field.onChange(Number(value))}
+                  >
+                    <SelectTrigger id="client_repeat_weeks" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {comesBackOptions(field.value).map((option) => (
+                        <SelectItem key={option.value} value={String(option.value)}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+            <p className="col-span-2 text-xs text-gray-500">
+              Tells you when this client is due. Later visits in Routemaster count by themselves.
+            </p>
           </div>
 
           <div className="space-y-1.5">
