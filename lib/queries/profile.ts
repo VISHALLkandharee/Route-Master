@@ -32,6 +32,8 @@ export interface UserProfile {
     email_summary: boolean
     sms_alerts: boolean
     job_reminders: boolean
+    /** Missing until the groomer first turns it on. */
+    client_reminder_emails?: boolean
   }
   created_at: string
   updated_at: string
@@ -189,6 +191,7 @@ interface NotificationPreferences {
   email_summary: boolean
   sms_alerts: boolean
   job_reminders: boolean
+  client_reminder_emails?: boolean
 }
 
 export function useUpdateNotificationPreferences() {

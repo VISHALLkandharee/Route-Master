@@ -17,6 +17,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { BottomNav } from "./bottom-nav";
 import { SidebarNav } from "./sidebar-nav";
+import { TextDialog } from "./text-dialog";
 import { NewVersionBanner } from "./new-version-banner";
 import { createClient } from "@/lib/supabase/client";
 import { useUIStore } from "@/lib/store/ui-store";
@@ -193,6 +194,7 @@ export function DashboardShell({
           )}
           {children}
         </main>
+        <TextDialog />
         <BottomNav onMore={() => setMobileNavOpen(true)} />
       </div>
     </div>

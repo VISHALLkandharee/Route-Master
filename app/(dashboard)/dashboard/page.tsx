@@ -20,6 +20,7 @@ import { formatClock } from "@/lib/format";
 import { formatMoney } from "@/lib/payments";
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { RebookingCard } from "@/components/dashboard/rebooking-card";
+import { RemindersCard } from "@/components/dashboard/reminders-card";
 import { UnpaidCard } from "@/components/dashboard/payments/unpaid-card";
 import { PastVisitsCard } from "@/components/dashboard/past-visits-card";
 
@@ -99,12 +100,20 @@ export default function DashboardPage() {
 
         {/* On a phone the stops come first, on a computer the day's figures. */}
         <div className="grid grid-cols-1 items-start gap-4 md:gap-6 xl:grid-cols-2">
-          {!isGettingStarted && <TodayCard data={data} isLoading={isLoading} />}
           <DayNumbers data={data} isLoading={isLoading} />
-          {!isLoading && (data?.activeClients ?? 0) > 0 && <RebookingCard />}
-          {/* These two hide themselves when there is nothing to do. */}
-          {!isLoading && <PastVisitsCard />}
-          {!isLoading && <UnpaidCard />}
+          {/* Two columns that fill up on their own. On a phone they dissolve
+              into one list, sorted by "order". Empty cards leave no gap. */}
+          <div className="contents xl:flex xl:flex-col xl:gap-6">
+            {!isGettingStarted && <TodayCard data={data} isLoading={isLoading} />}
+            <div className="order-3 empty:hidden">{!isGettingStarted && <RemindersCard />}</div>
+            <div className="order-3 empty:hidden">{!isLoading && <PastVisitsCard />}</div>
+          </div>
+          <div className="contents xl:flex xl:flex-col xl:gap-6">
+            <div className="order-2 empty:hidden">
+              {!isLoading && (data?.activeClients ?? 0) > 0 && <RebookingCard />}
+            </div>
+            <div className="order-4 empty:hidden">{!isLoading && <UnpaidCard />}</div>
+          </div>
         </div>
       </div>
     </PageTransition>
@@ -187,7 +196,7 @@ function DayNumbers({ data, isLoading }: { data?: DashboardStats; isLoading: boo
   ];
 
   return (
-    <Card className="md:order-first xl:col-span-2">
+    <Card className="order-1 md:order-first xl:col-span-2">
       <dl className="grid grid-cols-2 gap-px bg-gray-200 lg:grid-cols-5">
         {figures.map((figure) => (
           <div

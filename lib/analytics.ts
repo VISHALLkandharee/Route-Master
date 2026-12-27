@@ -15,6 +15,7 @@ export type GoalName =
   | 'route_optimized'
   | 'arrival_texts_sent'
   | 'rebooking_text_opened'
+  | 'visit_reminder_opened'
   | 'review_request_opened'
   | 'payment_request_opened'
   | 'payment_recorded'

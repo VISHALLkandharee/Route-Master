@@ -151,7 +151,29 @@ export function useRecordPaymentRequest() {
         .eq('id', id)
       if (error) throw error
     },
-    onError: (err: Error) => console.error('Record payment request error:', err),
+    onError: (err: Error) => {
+      console.error('Record payment request error:', err)
+      toast.error("Couldn't save that you asked for this payment.")
+    },
+    onSettled: (_data, _err, vars) => refreshAfterPayment(queryClient, vars.date),
+  })
+}
+
+/** Takes back a wrong "Asked", for when no message went out after all. */
+export function useUndoPaymentRequest() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ id }: { id: string; date: string }) => {
+      const { error } = await supabase.from('jobs').update({ payment_requested_at: null }).eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => toast.success('Marked as not asked yet'),
+    onError: (err: Error) => {
+      console.error('Undo payment request error:', err)
+      toast.error('Could not undo it. Please try again.')
+    },
     onSettled: (_data, _err, vars) => refreshAfterPayment(queryClient, vars.date),
   })
 }

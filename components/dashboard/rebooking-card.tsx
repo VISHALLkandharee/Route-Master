@@ -14,6 +14,7 @@ import { smsHref } from "@/lib/sms/link";
 import { formatDistance } from "@/lib/format";
 import { useProfile } from "@/lib/queries/profile";
 import { LastVisitDialog } from "@/components/dashboard/clients/last-visit-dialog";
+import { useTextClient } from "@/components/dashboard/use-text-client";
 import { trackGoal } from "@/lib/analytics";
 
 /**
@@ -23,6 +24,7 @@ import { trackGoal } from "@/lib/analytics";
 export function RebookingCard() {
   const { data, isLoading, isError } = useRebookingSuggestions();
   const { data: profile } = useProfile();
+  const textClient = useTextClient();
   // Kept while the list is open: it shrinks as soon as the dates are saved.
   const [askingAbout, setAskingAbout] = useState<{ id: string; full_name: string }[]>([]);
   const unknown = data?.withoutLastVisit ?? [];
@@ -59,7 +61,7 @@ export function RebookingCard() {
         ) : (
           <ul className="space-y-2">
             {data.suggestions.map((s) => {
-              const href = smsHref(s.client.phone, rebookingMessage(s, data.businessName));
+              const canText = !!smsHref(s.client.phone, "");
               return (
                 <li
                   key={s.client.id}
@@ -82,13 +84,22 @@ export function RebookingCard() {
                     </p>
                   </div>
                   <div className="flex gap-2 shrink-0">
-                    {href && (
-                      <a href={href} onClick={() => trackGoal("rebooking_text_opened")}>
-                        <Button size="sm" variant="outline">
-                          <MessageSquare className="w-3.5 h-3.5 mr-1" />
-                          Text
-                        </Button>
-                      </a>
+                    {canText && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          textClient({
+                            clientName: s.client.full_name,
+                            phone: s.client.phone,
+                            message: rebookingMessage(s, data.businessName),
+                            onHandedOver: () => trackGoal("rebooking_text_opened"),
+                          })
+                        }
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 mr-1" />
+                        Text
+                      </Button>
                     )}
                     <Link href={`/dashboard/jobs?client=${s.client.id}`}>
                       <Button size="sm">

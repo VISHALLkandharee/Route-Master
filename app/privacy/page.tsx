@@ -58,7 +58,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>Resend</strong> — delivery of account emails such as
-              your morning agenda
+              your morning agenda, and of visit reminders to your clients when
+              you turn them on
             </li>
             <li>
               <strong>DataFast</strong> — privacy-friendly website and product

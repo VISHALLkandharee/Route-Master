@@ -6,7 +6,7 @@ import { format, parseISO } from "date-fns";
 import { CheckCircle2, DollarSign, MessageSquare, Wallet } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useUnpaidJobs, UNPAID_LIMIT, type UnpaidJob } from "@/lib/queries/payments";
+import { useUndoPaymentRequest, useUnpaidJobs, UNPAID_LIMIT, type UnpaidJob } from "@/lib/queries/payments";
 import { useProfile } from "@/lib/queries/profile";
 import { formatMoney, hasPaymentOption } from "@/lib/payments";
 import { useRequestPayment } from "@/components/dashboard/payments/use-request-payment";
@@ -26,6 +26,7 @@ export function UnpaidCard() {
   const { data: jobs, isError } = useUnpaidJobs();
   const { data: profile } = useProfile();
   const requestPayment = useRequestPayment();
+  const undoAsked = useUndoPaymentRequest();
   const [expanded, setExpanded] = useState(false);
   const [pricing, setPricing] = useState<UnpaidJob | null>(null);
   const [paying, setPaying] = useState<MarkPaidTarget | null>(null);
@@ -76,8 +77,20 @@ export function UnpaidCard() {
                 <p className="text-xs text-gray-500">
                   {format(parseISO(job.scheduled_date), "MMM d")} ·{" "}
                   {job.price === null ? "No price yet" : formatMoney(job.price)}
-                  {job.payment_requested_at &&
-                    ` · Asked ${format(new Date(job.payment_requested_at), "MMM d")}`}
+                  {job.payment_requested_at && (
+                    <>
+                      {` · Asked ${format(new Date(job.payment_requested_at), "MMM d")} `}
+                      <button
+                        type="button"
+                        aria-label={`Undo asked for ${job.client?.full_name ?? job.title}`}
+                        disabled={undoAsked.isPending}
+                        onClick={() => undoAsked.mutate({ id: job.id, date: job.scheduled_date })}
+                        className="py-1 underline hover:text-gray-900"
+                      >
+                        Undo
+                      </button>
+                    </>
+                  )}
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
