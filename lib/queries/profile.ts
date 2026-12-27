@@ -25,7 +25,7 @@ export interface UserProfile {
   paypal_username: string | null
   payment_url: string | null
   payments_tracked_since: string
-  subscription_status: 'trial' | 'active' | 'past_due' | 'cancelled'
+  subscription_status: 'trial' | 'trialing' | 'active' | 'past_due' | 'cancelled' | 'unpaid' | 'incomplete'
   trial_ends_at: string
   onboarding_completed: boolean
   notification_preferences: {

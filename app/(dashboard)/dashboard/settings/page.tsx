@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
@@ -47,7 +47,8 @@ import {
 } from "@/lib/queries/profile";
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { PaymentSettingsForm } from "@/components/dashboard/settings/payment-settings-form";
-import { trackGoal } from "@/lib/analytics";
+import { BillingActions } from "@/components/dashboard/settings/billing-actions";
+import { billingAction } from "@/lib/billing";
 
 // ─── Schema ───────────────────────────────────────────────────
 
@@ -237,6 +238,8 @@ function SettingsPageContent() {
 
   const searchParams = useSearchParams();
   const showUpgradePrompt = searchParams.get("upgrade") === "true";
+  const needsPaymentFix = billingAction(profile?.subscription_status) === "fix_payment";
+  const wasCancelled = profile?.subscription_status === "cancelled";
   const showAccessUnavailable = searchParams.get("billing") === "unavailable";
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -280,6 +283,13 @@ function SettingsPageContent() {
 
   const onSaveProfile = (data: ProfileFormData) => {
     updateProfile.mutate({ ...data, review_url: data.review_url.trim() || null });
+  };
+
+  // Both forms save the whole profile, so the field at fault can be in the
+  // other card, off screen. Always say why nothing was saved.
+  const onInvalidProfile = (fieldErrors: FieldErrors<ProfileFormData>) => {
+    const message = Object.values(fieldErrors).find((e) => e?.message)?.message;
+    toast.error(`Not saved. ${message ?? "Check the highlighted fields."}`);
   };
 
   // Saved preferences, falling back to the database defaults.
@@ -339,7 +349,7 @@ function SettingsPageContent() {
             </p>
           </motion.div>
         )}
-        {showUpgradePrompt && (
+        {showUpgradePrompt && profile && (
           <motion.div
             initial={{ opacity: 0, y: -12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -350,10 +360,12 @@ function SettingsPageContent() {
             </div>
             <div>
               <p className="text-sm font-semibold text-red-800">
-                Your trial has expired
+                {needsPaymentFix ? "Your payment failed" : wasCancelled ? "Your subscription has ended" : "Your trial has expired"}
               </p>
               <p className="text-xs text-red-600 mt-0.5">
-                Upgrade below to continue using Routemaster
+                {needsPaymentFix
+                  ? "Update your card below to continue using Routemaster"
+                  : "Upgrade below to continue using Routemaster"}
               </p>
             </div>
           </motion.div>
@@ -397,7 +409,7 @@ function SettingsPageContent() {
                 </div>
               ) : (
                 <form
-                  onSubmit={handleSubmit(onSaveProfile)}
+                  onSubmit={handleSubmit(onSaveProfile, onInvalidProfile)}
                   className="space-y-4"
                 >
                   <div className="space-y-1.5">
@@ -475,7 +487,7 @@ function SettingsPageContent() {
                 </div>
               ) : (
                 <form
-                  onSubmit={handleSubmit(onSaveProfile)}
+                  onSubmit={handleSubmit(onSaveProfile, onInvalidProfile)}
                   className="space-y-4"
                 >
                   <div className="space-y-1.5">
@@ -736,113 +748,10 @@ function SettingsPageContent() {
                 description="Manage your billing and plan"
               />
 
-              {profile?.subscription_status === "active" ? (
-                <div className="space-y-4">
-                  <div className="bg-green-50 border border-green-100 rounded-xl px-4 py-3">
-                    <p className="text-sm font-semibold text-green-800">
-                      Active Subscription
-                    </p>
-                    <p className="text-xs text-green-600 mt-0.5">
-                      Your plan renews automatically
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={async () => {
-                      const res = await fetch("/api/stripe/portal", {
-                        method: "POST",
-                      });
-                      const data = await res.json();
-                      if (data.url) window.location.href = data.url;
-                      else toast.error("Could not open billing portal");
-                    }}
-                  >
-                    Manage Subscription
-                  </Button>
-                </div>
+              {profile ? (
+                <BillingActions status={profile.subscription_status} />
               ) : (
-                <div className="space-y-4">
-                  <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
-                    <p className="text-sm font-semibold text-amber-800">
-                      {profile?.subscription_status === "cancelled"
-                        ? "Subscription Cancelled"
-                        : "Free Trial"}
-                    </p>
-                    <p className="text-xs text-amber-600 mt-0.5">
-                      Upgrade to keep access to all features
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="border border-gray-200 rounded-xl p-4 text-center">
-                      <p className="text-xs text-gray-500 mb-1">Monthly</p>
-                      <p className="text-2xl font-bold text-gray-900">$19</p>
-                      <p className="text-xs text-gray-400 mb-3">per month</p>
-                      <Button
-                        className="w-full"
-                        size="sm"
-                        onClick={async () => {
-                          const res = await fetch(
-                            "/api/stripe/create-checkout",
-                            {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                priceId:
-                                  process.env
-                                    .NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID,
-                                billingCycle: "monthly",
-                              }),
-                            },
-                          );
-                          const data = await res.json();
-                          if (data.url) trackGoal("checkout_started", { cycle: "monthly" });
-                          if (data.url) window.location.href = data.url;
-                          else toast.error("Could not start checkout");
-                        }}
-                      >
-                        Upgrade
-                      </Button>
-                    </div>
-
-                    <div className="border-2 border-blue-600 rounded-xl p-4 text-center relative">
-                      <div className="absolute -top-2.5 left-1/2 -translate-x-1/2">
-                        <span className="bg-blue-600 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                          SAVE 17%
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-500 mb-1">Yearly</p>
-                      <p className="text-2xl font-bold text-gray-900">$190</p>
-                      <p className="text-xs text-gray-400 mb-3">per year</p>
-                      <Button
-                        className="w-full"
-                        size="sm"
-                        onClick={async () => {
-                          const res = await fetch(
-                            "/api/stripe/create-checkout",
-                            {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                priceId:
-                                  process.env
-                                    .NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID,
-                                billingCycle: "yearly",
-                              }),
-                            },
-                          );
-                          const data = await res.json();
-                          if (data.url) trackGoal("checkout_started", { cycle: "yearly" });
-                          if (data.url) window.location.href = data.url;
-                          else toast.error("Could not start checkout");
-                        }}
-                      >
-                        Upgrade
-                      </Button>
-                    </div>
-                  </div>
-                </div>
+                <div className="h-24 bg-gray-100 rounded-xl animate-pulse" />
               )}
             </CardContent>
           </Card>

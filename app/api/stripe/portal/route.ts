@@ -25,10 +25,18 @@ export async function POST(request: NextRequest) {
 
   const baseUrl = getAppUrl()
 
-  const portalSession = await stripe.billingPortal.sessions.create({
-    customer: profile.stripe_customer_id,
-    return_url: `${baseUrl}/dashboard/settings`,
-  })
+  try {
+    const portalSession = await stripe.billingPortal.sessions.create({
+      customer: profile.stripe_customer_id,
+      return_url: `${baseUrl}/dashboard/settings`,
+    })
 
-  return NextResponse.json({ url: portalSession.url })
+    return NextResponse.json({ url: portalSession.url })
+  } catch (error) {
+    console.error('Could not open the billing portal:', error)
+    return NextResponse.json(
+      { error: 'Could not open billing. Please try again, or contact support.' },
+      { status: 502 },
+    )
+  }
 }

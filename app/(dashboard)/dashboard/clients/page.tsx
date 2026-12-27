@@ -269,7 +269,8 @@ export default function ClientsPage() {
               <AlertDialogTitle>Delete this client?</AlertDialogTitle>
               <AlertDialogDescription>
                 {deletingClient?.full_name} will be removed from your client
-                list. Their job history will be preserved.
+                list, their upcoming visits will be taken off your schedule, and
+                any repeating visits will stop. Past visits stay in your history.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

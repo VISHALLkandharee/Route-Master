@@ -7,9 +7,27 @@ import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 function Select({
+  onValueChange,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />
+  return (
+    <SelectPrimitive.Root
+      data-slot="select"
+      // Inside a form, Radix mirrors the value into a hidden native select.
+      // When a form is filled in from saved data before the options exist
+      // there, the browser falls back to "" and Radix reports that as a
+      // choice, wiping the field. No item can have an empty value, so an
+      // empty report is never a real choice.
+      onValueChange={
+        onValueChange
+          ? (value) => {
+              if (value !== "") onValueChange(value)
+            }
+          : undefined
+      }
+      {...props}
+    />
+  )
 }
 
 function SelectGroup({
