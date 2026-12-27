@@ -30,10 +30,22 @@ import {
   useCreateJob,
   useUpdateJob,
   useUpdateSeries,
+  type BookedVisit,
   type Job,
 } from "@/lib/queries/jobs";
-import { formatClock } from "@/lib/format";
 import { visitsOverlap } from "@/lib/visit-overlap";
+import { defaultStartTime, visitTimePassed } from "@/lib/visit-time";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { hasProblems, VisitProblemList, VisitWarningBox, type VisitProblems } from "./visit-warnings";
 import { titleForNewClient } from "@/lib/visit-client-change";
 import { activePets, petDescription, petIdsToSave } from "@/lib/pets";
 import { REPEAT_OPTIONS, seriesDates, seriesHorizon } from "@/lib/recurrence";
@@ -163,7 +175,7 @@ export function JobFormSheet({
               ? `${SERVICE_TYPE_LABELS[defaultClient.service_type] ?? "Service"} — ${defaultClient.full_name}`
               : "",
             scheduled_date: defaultDate,
-            scheduled_time: "09:00",
+            scheduled_time: defaultStartTime(defaultDate),
             latest_start_time: "",
             estimated_duration: 60,
             price: undefined,
@@ -185,7 +197,7 @@ export function JobFormSheet({
         )
       : [];
 
-  const isPending = createJob.isPending || updateJob.isPending || updateSeries.isPending;
+  const isSaving = createJob.isPending || updateJob.isPending || updateSeries.isPending;
 
   const [startTime, latestStart, duration] = watch([
     "scheduled_time",
@@ -193,29 +205,61 @@ export function JobFormSheet({
     "estimated_duration",
   ]);
   const visitDates = repeatPreview.length > 0 ? repeatPreview : scheduledDate ? [scheduledDate] : [];
-  const { data: booked } = useBookedVisits(visitDates, open && !isLocked);
-  const overlaps =
-    startTime && duration > 0
-      ? (booked ?? []).filter(
-          (visit) =>
-            visit.id !== job?.id &&
-            !(editsLater && visit.series_id === job?.series_id) &&
-            visitDates.some((date) =>
-              visitsOverlap(visit, {
-                scheduled_date: date,
-                scheduled_time: startTime,
-                latest_start_time: latestStart,
-                estimated_duration: duration,
-              }),
-            ),
-        )
-      : [];
+  const { data: booked, refetch: refetchBooked } = useBookedVisits(visitDates, open && !isLocked);
+  // What is wrong with the chosen time. Changing only a price or a note of an
+  // old visit is fine, so an edit is checked once its day or time changes.
+  const problemsWith = (
+    time: Pick<JobFormData, "scheduled_date" | "scheduled_time" | "latest_start_time" | "estimated_duration">,
+    visits: BookedVisit[],
+  ): VisitProblems => {
+    const timeChanged =
+      !job ||
+      time.scheduled_date !== job.scheduled_date ||
+      time.scheduled_time !== job.scheduled_time.slice(0, 5) ||
+      time.latest_start_time !== (job.latest_start_time?.slice(0, 5) ?? "");
+    const longer = !!job && time.estimated_duration > job.estimated_duration;
+    if (isLocked || !time.scheduled_time) return { passed: null, overlaps: [] };
+    return {
+      passed: timeChanged && visitTimePassed(time) ? time : null,
+      overlaps:
+        (timeChanged || longer || editsLater) && time.estimated_duration > 0
+          ? visits.filter(
+              (visit) =>
+                visit.id !== job?.id &&
+                !(editsLater && visit.series_id === job?.series_id) &&
+                visitDates.some((date) => visitsOverlap(visit, { ...time, scheduled_date: date })),
+            )
+          : [],
+    };
+  };
+  const problems = problemsWith(
+    {
+      scheduled_date: scheduledDate,
+      scheduled_time: startTime,
+      latest_start_time: latestStart,
+      estimated_duration: duration,
+    },
+    booked ?? [],
+  );
+  // Set while the "Save anyway?" question is open.
+  const [asking, setAsking] = useState<{ values: JobFormData; problems: VisitProblems } | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
 
   const chosenClientId = watch("client_id");
   const pets = activePets(clients?.find((c) => c.id === chosenClientId)?.pets);
   const chosenPetIds = watch("pet_ids");
 
-  const onSubmit = (values: JobFormData) => {
+  const onSubmit = async (values: JobFormData) => {
+    // Look once more: a quick tap can come before the list above has loaded.
+    setIsChecking(true);
+    const { data: latest } = await refetchBooked();
+    setIsChecking(false);
+    const found = problemsWith(values, latest ?? booked ?? []);
+    if (hasProblems(found)) setAsking({ values, problems: found });
+    else save(values);
+  };
+
+  const save = (values: JobFormData) => {
     const data = { ...values, pet_ids: petIdsToSave(values.pet_ids, pets) };
     if (editsLater && job) {
       updateSeries.mutate(
@@ -405,6 +449,8 @@ export function JobFormSheet({
             </div>
           </div>
 
+          <VisitWarningBox {...problems} />
+
           <div className="space-y-1.5">
             <Label htmlFor="latest_start_time">Latest start (optional)</Label>
             <Input
@@ -420,23 +466,6 @@ export function JobFormSheet({
               <p className="text-red-500 text-xs">{errors.latest_start_time.message}</p>
             )}
           </div>
-
-          {overlaps.length > 0 && (
-            <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-              <p className="font-semibold">You already have a visit at this time:</p>
-              <ul className="mt-1 space-y-0.5">
-                {overlaps.slice(0, 3).map((visit) => (
-                  <li key={visit.id}>
-                    {visit.client?.full_name ?? "Client"}, {format(parseISO(visit.scheduled_date), "MMM d")} at{" "}
-                    {formatClock(visit.scheduled_time)} for{" "}
-                    {visit.estimated_duration} min
-                  </li>
-                ))}
-                {overlaps.length > 3 && <li>and {overlaps.length - 3} more</li>}
-              </ul>
-              <p className="mt-1">You can still save it.</p>
-            </div>
-          )}
 
           {(!isEdit || editsLater) && (
             <div className="space-y-1.5">
@@ -528,8 +557,8 @@ export function JobFormSheet({
           </div>
 
           <SheetFooter>
-            <Button type="submit" disabled={isPending} className="w-full">
-              {isPending ? (
+            <Button type="submit" disabled={isSaving || isChecking} className="w-full">
+              {isSaving ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   Saving...
@@ -542,6 +571,28 @@ export function JobFormSheet({
             </Button>
           </SheetFooter>
         </form>
+
+        <AlertDialog open={!!asking} onOpenChange={(isOpen) => !isOpen && setAsking(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Check the time first</AlertDialogTitle>
+              <AlertDialogDescription asChild>
+                <div>{asking && <VisitProblemList {...asking.problems} />}</div>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Change time</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (asking) save(asking.values);
+                  setAsking(null);
+                }}
+              >
+                Save anyway
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </SheetContent>
     </Sheet>
   );

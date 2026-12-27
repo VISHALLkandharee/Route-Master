@@ -224,7 +224,8 @@ export function useBookedVisits(dates: string[], enabled: boolean) {
         .from('jobs')
         .select('id, series_id, status, scheduled_date, scheduled_time, latest_start_time, estimated_duration, client:clients(full_name)')
         .in('scheduled_date', dates)
-        .in('status', ['pending', 'in_progress'])
+        // A finished visit took its time too, so it counts here.
+        .neq('status', 'cancelled')
         .is('deleted_at', null)
       if (error) throw error
       return data as unknown as BookedVisit[]
