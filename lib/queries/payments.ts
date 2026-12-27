@@ -151,7 +151,10 @@ export function useRecordPaymentRequest() {
         .eq('id', id)
       if (error) throw error
     },
-    onError: (err: Error) => console.error('Record payment request error:', err),
+    onError: (err: Error) => {
+      console.error('Record payment request error:', err)
+      toast.error("Couldn't save that you asked for this payment.")
+    },
     onSettled: (_data, _err, vars) => refreshAfterPayment(queryClient, vars.date),
   })
 }

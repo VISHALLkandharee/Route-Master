@@ -51,6 +51,7 @@ import { MessageSquare } from "lucide-react";
 import { MAX_SMS_CHARACTERS, OPT_OUT_SUFFIX } from "@/lib/sms/generate-message";
 import { AnimatePresence, motion } from "framer-motion";
 import { StartLocationInput } from "@/components/dashboard/routes/start-location-input";
+import { useTextClient } from "@/components/dashboard/use-text-client";
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { getVisitDurationMinutes } from "@/lib/time/visit-duration";
 import { LogUsageSheet } from "@/components/dashboard/supplies/log-usage-sheet";
@@ -156,6 +157,7 @@ export default function RoutesPage() {
   const { data: profile } = useProfile();
   const distance = (km: number) => formatDistance(km, profile?.timezone);
   const requestPayment = useRequestPayment();
+  const textClient = useTextClient();
   const [payingJob, setPayingJob] = useState<MarkPaidTarget | null>(null);
   const [supplyUsageOpen, setSupplyUsageOpen] = useState(false);
   const [supplyUsageJob, setSupplyUsageJob] = useState<{
@@ -1117,7 +1119,7 @@ export default function RoutesPage() {
           )}
           {smsReview?.deliveryMode === "unavailable" && (
             <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900" role="status">
-              Tap “Text from my phone” on each message. It opens your messaging app with the text ready, sent from your own number, which your clients already know.
+              Tap “Text from my phone” on each message. On a phone it opens your messaging app with the text ready. On a computer you can copy it. Either way it goes from your own number, which your clients already know.
             </p>
           )}
           {smsReview?.messages.length && !smsReview.etaAvailable && (
@@ -1137,7 +1139,7 @@ export default function RoutesPage() {
               const hasOptOutText = message.trim().endsWith(OPT_OUT_SUFFIX.trim());
               const automatic = smsReview.deliveryMode === "twilio";
               const clientPhone = jobs?.find((job) => job.id === item.jobId)?.client?.phone;
-              const phoneHref = clientPhone ? smsHref(clientPhone, message.trim()) : null;
+              const canText = !!clientPhone && !!smsHref(clientPhone, "");
               const textedFromPhone = phoneTextedJobIds.includes(item.jobId);
               return (
                 <section key={item.jobId} className="rounded-xl border p-4">
@@ -1168,28 +1170,36 @@ export default function RoutesPage() {
                     {message.length}/{MAX_SMS_CHARACTERS} characters.
                     {automatic ? ` Keep “${OPT_OUT_SUFFIX.trim()}” at the end.` : ""}
                   </p>
-                  {phoneHref && (
+                  {canText && (
                     <div className="mt-3 flex items-center gap-3">
-                      <a
-                        href={phoneHref}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={automatic ? "outline" : "default"}
+                        disabled={!selectedDate || !message.trim()}
                         onClick={() => {
-                          if (!selectedDate || !message.trim()) return;
-                          setPhoneTextedJobIds((current) =>
-                            current.includes(item.jobId) ? current : [...current, item.jobId],
-                          );
-                          markTextSent.mutate({ id: item.jobId, date: selectedDate, message: message.trim() });
-                          trackGoal("arrival_texts_sent", { channel: "phone" });
+                          if (!selectedDate) return;
+                          textClient({
+                            clientName: item.clientName,
+                            phone: clientPhone,
+                            message: message.trim(),
+                            onHandedOver: () => {
+                              setPhoneTextedJobIds((current) =>
+                                current.includes(item.jobId) ? current : [...current, item.jobId],
+                              );
+                              markTextSent.mutate({ id: item.jobId, date: selectedDate, message: message.trim() });
+                              trackGoal("arrival_texts_sent", { channel: "phone" });
+                            },
+                          });
                         }}
                       >
-                        <Button type="button" size="sm" variant={automatic ? "outline" : "default"}>
-                          <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
-                          Text from my phone
-                        </Button>
-                      </a>
+                        <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
+                        Text from my phone
+                      </Button>
                       {textedFromPhone && (
                         <span className="text-xs text-green-700 flex items-center gap-1">
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Opened in Messages, marked as texted
+                          Opened or copied, marked as texted
                         </span>
                       )}
                     </div>
