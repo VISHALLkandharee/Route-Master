@@ -1,4 +1,5 @@
 import {
+  clientsWithoutLastVisit,
   cycleDaysFor,
   distanceKm,
   findRebookingSuggestions,
@@ -51,6 +52,27 @@ describe('cycleDaysFor', () => {
     expect(cycleDaysFor(client('a'), stats('a', { past_visits: 3, typical_gap_days: 28 }))).toBe(28)
     expect(cycleDaysFor(client('a'), stats('a', { past_visits: 3, typical_gap_days: 2 }))).toBe(7)
     expect(cycleDaysFor(client('a'), stats('a', { past_visits: 3, typical_gap_days: 400 }))).toBe(120)
+  })
+})
+
+describe('a client who was imported', () => {
+  const unseen = (id: string, extra = {}) => stats(id, { last_visit: null, past_visits: 0, ...extra })
+
+  it('is due from the saved last visit and rhythm', () => {
+    const imported = client('a', { last_visit_on: '2026-11-01', repeat_weeks: 4 })
+    const [suggestion] = findRebookingSuggestions([imported], [unseen('a')], TODAY, [])
+    expect(suggestion).toMatchObject({ lastVisit: '2026-11-01', cycleDays: 28, daysOverdue: 3 })
+  })
+
+  it('uses a newer visit in Routemaster over the saved date', () => {
+    const imported = client('a', { last_visit_on: '2026-09-01', repeat_weeks: 4 })
+    expect(findRebookingSuggestions([imported], [stats('a', { last_visit: '2026-11-30' })], TODAY, [])).toEqual([])
+  })
+
+  it('is listed as unknown only with no visit, no booking and no date', () => {
+    const all = [client('a'), client('b', { last_visit_on: '2026-11-01' }), client('c'), client('d')]
+    const rows = [unseen('a'), unseen('b'), unseen('c', { next_visit: '2026-12-09' }), stats('d')]
+    expect(clientsWithoutLastVisit(all, rows).map((c) => c.id)).toEqual(['a'])
   })
 })
 

@@ -6,7 +6,7 @@
 -- already live keeps working after this runs. Run this BEFORE deploying the
 -- app version that reads pets.
 --
--- To undo: supabase/rollback/20261228000001_pets_down.sql
+-- To undo: supabase/rollback/20261227165650_pets_down.sql
 
 CREATE TABLE public.pets (
   id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),

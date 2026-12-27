@@ -1,4 +1,4 @@
--- Undoes 20261228000001_pets.sql. Put the app version from before pets back
+-- Undoes 20261227165650_pets.sql. Put the app version from before pets back
 -- first, then run this. It permanently deletes every saved pet; clients,
 -- visits and repeating jobs are kept.
 
