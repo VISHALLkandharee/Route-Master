@@ -1,7 +1,7 @@
 "use client";
 
 import { addDays, format } from "date-fns";
-import { BellRing, CheckCircle2, MessageSquare, Phone } from "lucide-react";
+import { BellRing, CheckCircle2, MessageSquare, Phone, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useTextClient } from "@/components/dashboard/use-text-client";
@@ -85,17 +85,24 @@ function ReminderRow({
           {canReach && callFirst && `, call ${client?.phone}`}
         </p>
         {isReminded && (
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-green-800">
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-medium text-green-800">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             {[visit.reminder_texted_at && "Reminded by you", visit.reminder_emailed_at && "Emailed"]
               .filter(Boolean)
               .join(", ")}
             {visit.reminder_texted_at && (
-              <button type="button" onClick={() => onReminded(false)} className="py-1 text-gray-600 underline">
+              <Button
+                size="xs"
+                variant="outline"
+                className="ml-0.5 h-8 text-gray-900 md:h-7"
+                aria-label={`Undo reminded for ${name}`}
+                onClick={() => onReminded(false)}
+              >
+                <Undo2 aria-hidden="true" />
                 Undo
-              </button>
+              </Button>
             )}
-          </p>
+          </div>
         )}
       </div>
       {client && canReach && !disabled ? (

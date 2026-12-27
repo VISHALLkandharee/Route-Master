@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { CheckCircle2, DollarSign, MessageSquare, Wallet } from "lucide-react";
+import { CheckCircle2, DollarSign, MessageSquare, Undo2, Wallet } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useUndoPaymentRequest, useUnpaidJobs, UNPAID_LIMIT, type UnpaidJob } from "@/lib/queries/payments";
@@ -77,21 +77,23 @@ export function UnpaidCard() {
                 <p className="text-xs text-gray-500">
                   {format(parseISO(job.scheduled_date), "MMM d")} ·{" "}
                   {job.price === null ? "No price yet" : formatMoney(job.price)}
-                  {job.payment_requested_at && (
-                    <>
-                      {` · Asked ${format(new Date(job.payment_requested_at), "MMM d")} `}
-                      <button
-                        type="button"
-                        aria-label={`Undo asked for ${job.client?.full_name ?? job.title}`}
-                        disabled={undoAsked.isPending}
-                        onClick={() => undoAsked.mutate({ id: job.id, date: job.scheduled_date })}
-                        className="py-1 underline hover:text-gray-900"
-                      >
-                        Undo
-                      </button>
-                    </>
-                  )}
                 </p>
+                {job.payment_requested_at && (
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                    {`Asked ${format(new Date(job.payment_requested_at), "MMM d")}`}
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      className="h-8 md:h-7"
+                      aria-label={`Undo asked for ${job.client?.full_name ?? job.title}`}
+                      disabled={undoAsked.isPending}
+                      onClick={() => undoAsked.mutate({ id: job.id, date: job.scheduled_date })}
+                    >
+                      <Undo2 aria-hidden="true" />
+                      Undo
+                    </Button>
+                  </div>
+                )}
               </div>
               <div className="flex gap-2 shrink-0">
                 {job.price === null ? (

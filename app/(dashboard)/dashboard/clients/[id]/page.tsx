@@ -16,6 +16,7 @@ import { PageTransition } from "@/components/dashboard/page-transition";
 import { PaymentBadge } from "@/components/dashboard/payments/payment-badge";
 import { PetsAtStop } from "@/components/dashboard/pet-list";
 import { formatClock, telHref } from "@/lib/format";
+import { savedPositionUrl } from "@/lib/maps/google-maps-directions";
 import { formatMoney } from "@/lib/payments";
 import { activePets, petsForVisit } from "@/lib/pets";
 import { useClients } from "@/lib/queries/clients";
@@ -75,6 +76,7 @@ export default function ClientPage() {
   const call = telHref(client.phone);
   const canText = !!smsHref(client.phone, "");
   const pets = activePets(client.pets);
+  const mapUrl = savedPositionUrl(client);
 
   return (
     <PageTransition>
@@ -122,7 +124,21 @@ export default function ClientPage() {
         </div>
         <p className="mt-3 flex items-start gap-1.5 text-sm text-gray-600">
           <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          {client.address}
+          <span>
+            {client.address}
+            {mapUrl ? (
+              <a
+                href={mapUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 block font-medium text-blue-700 underline-offset-2 hover:underline"
+              >
+                Check the pin on the map
+              </a>
+            ) : (
+              <span className="mt-1 block text-amber-800">Not found on the map yet. Check the address.</span>
+            )}
+          </span>
         </p>
         {client.notes && (
           <p className="mt-3 whitespace-pre-wrap break-words rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-sm text-amber-950">

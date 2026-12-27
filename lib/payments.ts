@@ -144,6 +144,8 @@ export interface PaymentRequestInput {
   visitDate: string
   /** yyyy-MM-dd today, in the user's time zone. */
   today: string
+  /** True when the client was already asked to pay for this visit. */
+  askedBefore: boolean
   links: PaymentLink[]
 }
 
@@ -155,18 +157,24 @@ export function paymentNote(businessName: string, visitDate: string): string {
 }
 
 /**
- * Text sent to the client. A visit from today gets a thank-you with the total;
- * an older one gets a friendly reminder that names the visit date.
+ * Text sent to the client. The first one thanks them and gives the total. Later
+ * ones follow up, and allow for a payment the groomer hasn't marked yet.
  */
 export function paymentRequestMessage(input: PaymentRequestInput): string {
   const name = firstName(input.clientName)
   const business = input.businessName.trim()
   const total = formatMoney(input.amount)
 
-  const opener =
-    input.visitDate === input.today
-      ? `Hi ${name}, thanks for choosing ${business || 'us'} today! Your total is ${total}.`
-      : `Hi ${name}, a friendly reminder${business ? ` from ${business}` : ''}: ${total} for your visit on ${format(parseISO(input.visitDate), 'MMM d')} is still open.`
+  const day = input.visitDate === input.today ? 'today' : `on ${format(parseISO(input.visitDate), 'MMM d')}`
+
+  let opener: string
+  if (input.askedBefore) {
+    opener = `Hi ${name}, a friendly reminder${business ? ` from ${business}` : ''}: ${total} for your visit ${day} is still open.`
+  } else if (day === 'today') {
+    opener = `Hi ${name}, thanks for choosing ${business || 'us'} today! Your total is ${total}.`
+  } else {
+    opener = `Hi ${name}, thanks for choosing ${business || 'us'}! The total for your visit ${day} is ${total}.`
+  }
 
   const parts = [opener]
   if (input.links.length === 1) {
@@ -174,7 +182,7 @@ export function paymentRequestMessage(input: PaymentRequestInput): string {
   } else if (input.links.length > 1) {
     parts.push(`You can pay with:\n${input.links.map((l) => `${l.label}: ${l.url}`).join('\n')}`)
   }
-  parts.push('Thank you!')
+  parts.push(input.askedBefore ? 'If you already paid, please ignore this. Thank you!' : 'Thank you!')
   return parts.join('\n\n')
 }
 

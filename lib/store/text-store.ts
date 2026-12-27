@@ -2,6 +2,10 @@ import { create } from 'zustand'
 
 export interface TextToSend {
   clientName: string
+  /** Heading when the text is shown on screen. "Text <client>" when left out. */
+  title?: string
+  /** A line under the heading, such as when the client was last asked. */
+  note?: string
   phone: string
   /** Empty when the user writes it themselves. */
   message: string

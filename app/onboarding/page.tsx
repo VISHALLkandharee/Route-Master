@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { timezoneOptions } from '@/lib/timezones'
 import { useCompleteOnboarding } from '@/lib/queries/profile'
 
 // ─── Schema ───────────────────────────────────────────────────
@@ -79,34 +80,6 @@ const businessTypes = [
     icon: Briefcase,
   },
 ]
-
-// ─── Common Timezones (Fallback) ─────────────────────────────
-
-const FALLBACK_TIMEZONES = [
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Asia/Dubai',
-  'Asia/Karachi',
-  'Asia/Kolkata',
-  'Asia/Dhaka',
-  'Asia/Singapore',
-  'Asia/Shanghai',
-  'Asia/Tokyo',
-  'Australia/Sydney',
-]
-
-function getTimezoneList(detected: string): string[] {
-  if (detected && !FALLBACK_TIMEZONES.includes(detected)) {
-    return [detected, ...FALLBACK_TIMEZONES]
-  }
-  return FALLBACK_TIMEZONES
-}
 
 // ─── Animation Variants ───────────────────────────────────────
 
@@ -202,7 +175,7 @@ export default function OnboardingPage() {
     completeOnboarding.mutate(data)
   }
 
-  const timezones = getTimezoneList(detectedTimezone)
+  const timezones = timezoneOptions(detectedTimezone)
 
   return (
     <div>

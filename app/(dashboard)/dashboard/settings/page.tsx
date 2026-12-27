@@ -48,6 +48,7 @@ import {
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { PaymentSettingsForm } from "@/components/dashboard/settings/payment-settings-form";
 import { BillingActions } from "@/components/dashboard/settings/billing-actions";
+import { timezoneOptions } from "@/lib/timezones";
 import { billingAction } from "@/lib/billing";
 
 // ─── Schema ───────────────────────────────────────────────────
@@ -92,42 +93,25 @@ const BUSINESS_TYPE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-type NotificationKey = "client_reminder_emails" | "job_reminders" | "email_summary" | "sms_alerts";
+type NotificationKey = "client_reminder_emails" | "email_summary";
 
 type NotificationItem = {
   key: NotificationKey;
   label: string;
   description: string;
-  // false = the feature is built and the toggle works.
-  // true  = the feature is not built yet; toggle stays disabled.
-  comingSoon: boolean;
 };
 
 const NOTIFICATION_ITEMS: NotificationItem[] = [
   {
-    key: "job_reminders",
-    label: "Job Reminders",
-    description: "Get reminded about upcoming jobs scheduled for today",
-    comingSoon: true,
-  },
-  {
     key: "email_summary",
     label: "Morning Job Agenda",
     description: "Get your day's scheduled jobs by email every morning",
-    comingSoon: false,
   },
   {
     key: "client_reminder_emails",
     label: "Email reminders to clients",
     description:
       "The afternoon before a visit, clients with an email address get a reminder in your business name. Their replies go to your account email.",
-    comingSoon: false,
-  },
-  {
-    key: "sms_alerts",
-    label: "SMS Alerts",
-    description: "Receive SMS notifications about job cancellations or changes",
-    comingSoon: true,
   },
 ];
 
@@ -138,31 +122,6 @@ const DEFAULT_NOTIFICATION_PREFS = {
   // Off until the groomer turns it on, because it writes to their clients.
   client_reminder_emails: false,
 };
-
-function getTimezoneList(currentTimezone: string): string[] {
-  const FALLBACK = [
-    "UTC",
-    "America/New_York",
-    "America/Chicago",
-    "America/Denver",
-    "America/Los_Angeles",
-    "Europe/London",
-    "Europe/Paris",
-    "Europe/Berlin",
-    "Asia/Dubai",
-    "Asia/Karachi",
-    "Asia/Kolkata",
-    "Asia/Dhaka",
-    "Asia/Singapore",
-    "Asia/Shanghai",
-    "Asia/Tokyo",
-    "Australia/Sydney",
-  ];
-  if (currentTimezone && !FALLBACK.includes(currentTimezone)) {
-    return [currentTimezone, ...FALLBACK];
-  }
-  return FALLBACK;
-}
 
 const sectionVariants = {
   hidden: { opacity: 0, y: 20 },
@@ -554,7 +513,7 @@ function SettingsPageContent() {
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent className="max-h-64">
-                            {getTimezoneList(profile?.timezone ?? "UTC").map(
+                            {timezoneOptions(profile?.timezone ?? "UTC").map(
                               (tz) => (
                                 <SelectItem key={tz} value={tz}>
                                   {tz}
@@ -688,31 +647,18 @@ function SettingsPageContent() {
                     {i > 0 && <Separator className="mb-5" />}
                     <div className="flex items-center justify-between gap-4">
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium text-gray-900">
-                            {item.label}
-                          </p>
-                          {item.comingSoon && (
-                            <span className="text-[10px] font-semibold bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">
-                              Coming soon
-                            </span>
-                          )}
-                        </div>
+                        <p className="text-sm font-medium text-gray-900">{item.label}</p>
                         <p className="text-xs text-gray-500 mt-0.5">
                           {item.description}
                         </p>
                       </div>
                       <Toggle
                         label={item.label}
-                        checked={item.comingSoon ? false : notifPrefs[item.key]}
+                        checked={notifPrefs[item.key]}
                         onChange={(value) =>
                           handleNotificationToggle(item.key, value)
                         }
-                        disabled={
-                          item.comingSoon ||
-                          isLoading ||
-                          updateNotifications.isPending
-                        }
+                        disabled={isLoading || updateNotifications.isPending}
                       />
                     </div>
                   </div>
