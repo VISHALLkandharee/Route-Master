@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { geocodeAddress } from '@/lib/ors/geocode'
-import { optimizeRoute } from '@/lib/ors/optimize'
+import { planDay } from '@/lib/ors/plan-day'
 import { getDirections } from '@/lib/ors/directions'
 import { rateLimit } from '@/lib/rate-limit'
 import { getSubscriptionAccess } from '@/lib/subscription-access'
@@ -454,19 +454,20 @@ export async function POST(request: NextRequest) {
           message: `Calculating the best order for ${routableJobs.length} stops...`,
         })
 
-        const constrainedResult = await optimizeRoute(
-          { latitude: startLatitude!, longitude: startLongitude! },
-          routableJobs.map((job) => ({
+        const plan = await planDay({
+          start: { latitude: startLatitude!, longitude: startLongitude! },
+          jobs: routableJobs.map((job) => ({
             id: job.id,
             latitude: job.latitude,
             longitude: job.longitude,
             estimatedDurationMinutes: job.estimatedDurationMinutes,
             timeWindow: job.timeWindow,
           })),
-          [vehicleStart, vehicleEnd]
-        )
+          workday: [vehicleStart, vehicleEnd],
+          now: Math.floor(Date.now() / 1000),
+        })
 
-        if (!constrainedResult) {
+        if (!plan) {
           send({
             step: 'error',
             message:
@@ -475,43 +476,7 @@ export async function POST(request: NextRequest) {
           controller.close()
           return
         }
-
-        const nowSeconds = Math.floor(Date.now() / 1000)
-        const overdueJobIds = jobsToOptimize
-          .filter((job) => appointmentWindows.get(job.id)![1] < nowSeconds)
-          .map((job) => job.id)
-        // A timing conflict is actionable when it affects the sequence of a
-        // multi-stop day. A single stop has no ordering decision to warn about;
-        // it should still be routed even when its appointment window is past.
-        const timingConflictCandidates = new Set(
-          routableJobs.length > 1
-            ? [...constrainedResult.unassignedJobIds, ...overdueJobIds]
-            : [],
-        )
-        const needsRoadFirstFallback =
-          constrainedResult.unassignedJobIds.length > 0 || overdueJobIds.length > 0
-
-        // Appointment/work-hour windows are useful guidance, but must not
-        // make a real, routable job disappear. If any stop is overdue or the
-        // constrained plan would omit work, ask VROOM for the best road order
-        // without time windows and report the conflicts for user review.
-        const optimizeResult = needsRoadFirstFallback
-          ? await optimizeRoute(
-              { latitude: startLatitude!, longitude: startLongitude! },
-              routableJobs.map((job) => ({
-                id: job.id,
-                latitude: job.latitude,
-                longitude: job.longitude,
-                estimatedDurationMinutes: job.estimatedDurationMinutes,
-              }))
-            )
-          : constrainedResult
-
-        if (!optimizeResult) {
-          send({ step: 'error', message: 'The road-routing service is unavailable right now. Please try again shortly.' })
-          controller.close()
-          return
-        }
+        const optimizeResult = plan.result
 
         if (optimizeResult.orderedJobIds.length === 0) {
           send({
@@ -522,8 +487,10 @@ export async function POST(request: NextRequest) {
           return
         }
 
-        const appointmentConflictJobIds = [...timingConflictCandidates]
-          .filter((jobId) => optimizeResult.orderedJobIds.includes(jobId))
+        // A single stop has no ordering decision to warn about; it should still
+        // be routed even when its appointment window is past.
+        const appointmentConflicts = routableJobs.length > 1 ? plan.conflicts : []
+        const appointmentConflictJobIds = appointmentConflicts.map((conflict) => conflict.jobId)
 
         const skippedWithNoRoute = [
           ...new Set([...skippedJobIds, ...optimizeResult.unassignedJobIds]),
@@ -587,6 +554,7 @@ export async function POST(request: NextRequest) {
             startLongitude,
             orderedJobIds: optimizeResult.orderedJobIds,
             appointmentConflictJobIds,
+            appointmentConflicts,
             skippedJobIds: skippedWithNoRoute,
             unlocatedJobIds: skippedJobIds,
             infeasibleJobIds: optimizeResult.unassignedJobIds,

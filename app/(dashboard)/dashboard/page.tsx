@@ -26,6 +26,7 @@ import { useDashboardStats } from "@/lib/queries/dashboard";
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { RebookingCard } from "@/components/dashboard/rebooking-card";
 import { UnpaidCard } from "@/components/dashboard/payments/unpaid-card";
+import { PastVisitsCard } from "@/components/dashboard/past-visits-card";
 
 // ─── Count-up hook ─────────────────────────────────────────────
 
@@ -466,6 +467,18 @@ export default function DashboardPage() {
             className="mb-6 empty:hidden"
           >
             <UnpaidCard />
+          </motion.div>
+        )}
+
+        {/* Past visits nobody marked done (hidden when none) */}
+        {!isLoading && (
+          <motion.div
+            variants={cardVariants}
+            initial="hidden"
+            animate="visible"
+            className="mb-6 empty:hidden"
+          >
+            <PastVisitsCard />
           </motion.div>
         )}
 

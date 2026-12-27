@@ -6,7 +6,7 @@ import {
   type PaymentMethod,
 } from "@/lib/payments";
 
-/** "Paid · Venmo", "Unpaid" or "Payment asked"; nothing when there is nothing to collect. */
+/** "Paid · Venmo", "Unpaid", "Payment asked" or "No price"; nothing when there is nothing to collect. */
 export function PaymentBadge({
   job,
   trackedSince,
@@ -30,6 +30,13 @@ export function PaymentBadge({
     return (
       <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200">
         {job.payment_requested_at ? "Payment asked" : "Unpaid"}
+      </Badge>
+    );
+  }
+  if (state === "no_price") {
+    return (
+      <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-200">
+        No price
       </Badge>
     );
   }

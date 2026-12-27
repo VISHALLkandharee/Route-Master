@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { format } from 'date-fns'
+import { format, parseISO, subDays } from 'date-fns'
 import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { describeRepeat, seriesHorizon } from '@/lib/recurrence'
 import { trackGoal } from '@/lib/analytics'
@@ -7,6 +7,7 @@ import { visitFieldsForNewClient } from '@/lib/visit-client-change'
 import type { PaymentMethod } from '@/lib/payments'
 import { PET_COLUMNS, type Pet } from '@/lib/pets'
 import { toast } from 'sonner'
+import type { TimedVisit } from '@/lib/visit-overlap'
 
 export const jobsQueryKey = (date: string) => ['jobs', date] as const
 
@@ -135,6 +136,34 @@ export function useJobsByDate(date: string | null) {
         throw error
       }
       return data as unknown as Job[]
+    },
+  })
+}
+
+export interface BookedVisit extends TimedVisit {
+  id: string
+  status: Job['status']
+  client: { full_name: string } | null
+}
+
+/** Visits already booked on these days, to warn about a double booking. */
+export function useBookedVisits(dates: string[], enabled: boolean) {
+  const supabase = createClient()
+
+  return useQuery({
+    queryKey: ['jobs', 'booked', ...dates],
+    enabled: enabled && dates.length > 0,
+    // Ask again each time the form opens: a visit may have just been added.
+    staleTime: 0,
+    queryFn: async (): Promise<BookedVisit[]> => {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select('id, status, scheduled_date, scheduled_time, latest_start_time, estimated_duration, client:clients(full_name)')
+        .in('scheduled_date', dates)
+        .in('status', ['pending', 'in_progress'])
+        .is('deleted_at', null)
+      if (error) throw error
+      return data as unknown as BookedVisit[]
     },
   })
 }
@@ -342,6 +371,78 @@ export function useUpdateJobStatus() {
     onSettled: (_data, _err, vars) => {
       queryClient.invalidateQueries({ queryKey: jobsQueryKey(vars.date) })
       queryClient.invalidateQueries({ queryKey: ['routes', vars.date] })
+    },
+  })
+}
+
+// ─── Past visits nobody marked done ───────────────────────────
+
+/** Older ones say little about when a client is due next. */
+export const PAST_VISIT_DAYS = 120
+const PAST_VISIT_LIMIT = 100
+
+export interface PastVisit {
+  id: string
+  title: string
+  scheduled_date: string
+  client_id: string
+  client: { full_name: string } | null
+}
+
+export async function fetchPastVisits(supabase: ReturnType<typeof createClient>, today: string) {
+  const { data, error } = await supabase
+    .from('jobs')
+    .select('id, title, scheduled_date, client_id, client:clients(full_name)')
+    .eq('status', 'pending')
+    .is('deleted_at', null)
+    .lt('scheduled_date', today)
+    .gte('scheduled_date', format(subDays(parseISO(today), PAST_VISIT_DAYS), 'yyyy-MM-dd'))
+    .order('scheduled_date', { ascending: false })
+    .limit(PAST_VISIT_LIMIT)
+  if (error) throw error
+  return data as unknown as PastVisit[]
+}
+
+export function usePastVisits() {
+  const supabase = createClient()
+  const today = format(new Date(), 'yyyy-MM-dd')
+  return useQuery({
+    queryKey: ['past-visits', today],
+    queryFn: () => fetchPastVisits(supabase, today),
+  })
+}
+
+export function useSettlePastVisits() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ visits, happened }: { visits: PastVisit[]; happened: boolean }) => {
+      for (const visit of visits) {
+        const { error } = await supabase.rpc('update_job_status_and_route', {
+          p_job_id: visit.id,
+          p_scheduled_date: visit.scheduled_date,
+          p_status: happened ? 'completed' : 'cancelled',
+        })
+        if (error) throw error
+      }
+    },
+    onSuccess: (_data, { visits, happened }) =>
+      toast.success(
+        visits.length > 1
+          ? `${visits.length} visits marked as done`
+          : happened
+            ? 'Marked as done'
+            : 'Marked as a no-show. It no longer counts as a visit.',
+      ),
+    onError: (err: Error) => {
+      console.error('Settle past visits error:', err)
+      toast.error('Could not update every visit. Please try again.')
+    },
+    onSettled: () => {
+      for (const key of ['jobs', 'routes', 'past-visits', 'rebooking', 'unpaid', 'dashboard']) {
+        queryClient.invalidateQueries({ queryKey: [key] })
+      }
     },
   })
 }

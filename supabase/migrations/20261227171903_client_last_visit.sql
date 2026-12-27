@@ -7,7 +7,7 @@
 -- Both are nullable: the app version already live keeps working after this
 -- runs. Run it BEFORE deploying the app version that reads them.
 --
--- To undo: supabase/rollback/20261228000002_client_last_visit_down.sql
+-- To undo: supabase/rollback/20261227171903_client_last_visit_down.sql
 
 ALTER TABLE public.clients
   ADD COLUMN last_visit_on DATE,
