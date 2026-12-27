@@ -62,6 +62,7 @@ npx supabase start
 ```
 
 This starts a local PostgreSQL database, Auth server, and Supabase Studio at `http://127.0.0.1:54323`.
+It needs Supabase CLI 2.108 or newer, which `npx` downloads by itself.
 
 ### 4. Run database migrations
 
