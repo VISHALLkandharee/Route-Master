@@ -19,6 +19,10 @@ export function PastVisitsCard() {
   const [expanded, setExpanded] = useState(false);
 
   if (isError || !visits || visits.length === 0) return null;
+  // The visits being saved, and what was answered.
+  const saving = settle.isPending ? settle.variables : undefined;
+  const isSaving = (id: string, happened: boolean) =>
+    saving?.happened === happened && saving.visits.some((visit) => visit.id === id);
   const shown = expanded ? visits : visits.slice(0, COLLAPSED_COUNT);
 
   return (
@@ -61,14 +65,14 @@ export function PastVisitsCard() {
                   disabled={settle.isPending}
                   onClick={() => settle.mutate({ visits: [visit], happened: false })}
                 >
-                  No-show
+                  {isSaving(visit.id, false) ? "Saving…" : "No-show"}
                 </Button>
                 <Button
                   size="sm"
                   disabled={settle.isPending}
                   onClick={() => settle.mutate({ visits: [visit], happened: true })}
                 >
-                  Yes, done
+                  {isSaving(visit.id, true) ? "Saving…" : "Yes, done"}
                 </Button>
               </div>
             </li>
