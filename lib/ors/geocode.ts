@@ -3,7 +3,15 @@ const PELIAS_BASE_URL = 'https://api.heigit.org/pelias/v1'
 export interface GeocodedAddress {
   latitude: number
   longitude: number
+  /** True when the map only knows the area, such as the town or ZIP code. */
+  approximate: boolean
 }
+
+/** Map results that are a point in the middle of an area, not a place to park at. */
+const AREA_LAYERS = new Set([
+  'neighbourhood', 'borough', 'locality', 'localadmin', 'postalcode', 'county', 'macrocounty',
+  'region', 'macroregion', 'dependency', 'country', 'coarse',
+])
 
 /** ISO 3166 alpha-2/alpha-3 country codes (comma-separated) to search in, if configured. */
 export function geocodeCountry(environment: NodeJS.ProcessEnv = process.env): string | null {
@@ -55,7 +63,7 @@ export async function geocodeAddress(address: string): Promise<GeocodedAddress |
   if (!feature) return null
 
   const [longitude, latitude] = feature.geometry.coordinates
-  return { latitude, longitude }
+  return { latitude, longitude, approximate: AREA_LAYERS.has(feature.properties?.layer) }
 }
 
 

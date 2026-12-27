@@ -94,6 +94,8 @@ async function savePets(
 interface GeocodeResult {
   latitude: number | null
   longitude: number | null
+  /** The map only found the town or ZIP code, not the street. */
+  approximate: boolean
   /** The lookup itself failed, so nothing is known about the address. */
   failed: boolean
 }
@@ -106,14 +108,22 @@ async function geocodeClientAddress(address: string): Promise<GeocodeResult> {
       body: JSON.stringify({ address }),
     })
     const data = await response.json()
-    return { latitude: data.latitude ?? null, longitude: data.longitude ?? null, failed: !response.ok }
+    return {
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
+      approximate: data.approximate === true,
+      failed: !response.ok,
+    }
   } catch {
-    return { latitude: null, longitude: null, failed: true }
+    return { latitude: null, longitude: null, approximate: false, failed: true }
   }
 }
 
 const ADDRESS_NOT_FOUND =
   "Saved, but the map couldn't find this address. Check it for typos. Until then, Navigate uses the address as typed."
+
+const ADDRESS_ONLY_AREA =
+  "Saved, but the map only found the town, not the street. Check the address for typos, or Navigate may lead to the middle of town."
 
 const ADDRESS_NOT_CHECKED =
   "Saved. The map isn't answering right now, so this address isn't checked yet. Planning a route will look it up again."
@@ -212,8 +222,9 @@ export function useCreateClient() {
       }
 
       // Geocode in background — fire and forget
-      geocodeClientAddress(input.address).then(({ latitude, longitude, failed }) => {
+      geocodeClientAddress(input.address).then(({ latitude, longitude, approximate, failed }) => {
         if (latitude && longitude) {
+          if (approximate) toast.warning(ADDRESS_ONLY_AREA, { duration: 10000 })
           supabase
             .from('clients')
             .update({ latitude, longitude })
@@ -426,11 +437,12 @@ export function useUpdateClient() {
 
         // Find the new position in the background.
         geocodeClientAddress(input.address)
-          .then(async ({ latitude, longitude, failed }) => {
+          .then(async ({ latitude, longitude, approximate, failed }) => {
             if (!latitude || !longitude) {
               toast.warning(failed ? ADDRESS_NOT_CHECKED : ADDRESS_NOT_FOUND, { duration: 10000 })
               return
             }
+            if (approximate) toast.warning(ADDRESS_ONLY_AREA, { duration: 10000 })
             // Skip if the address was edited again while this lookup ran.
             const { data: current, error: positionError } = await supabase
               .from('clients')

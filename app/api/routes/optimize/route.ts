@@ -377,6 +377,7 @@ export async function POST(request: NextRequest) {
           message: `Finding coordinates for ${jobsToOptimize.length} job${jobsToOptimize.length > 1 ? 's' : ''}...`,
         })
 
+        const approximateJobIds: string[] = []
         const skippedJobIds: string[] = []
         const routableJobs: {
           id: string
@@ -409,6 +410,7 @@ export async function POST(request: NextRequest) {
             skippedJobIds.push(job.id)
             continue
           }
+          if (geocoded.approximate) approximateJobIds.push(job.id)
 
           await supabase
             .from('jobs')
@@ -557,6 +559,7 @@ export async function POST(request: NextRequest) {
             appointmentConflicts,
             skippedJobIds: skippedWithNoRoute,
             unlocatedJobIds: skippedJobIds,
+            approximateJobIds,
             infeasibleJobIds: optimizeResult.unassignedJobIds,
             mode,
             currentStopJobId,

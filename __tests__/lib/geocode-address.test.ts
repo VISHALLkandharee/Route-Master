@@ -30,4 +30,18 @@ describe('geocodeAddress', () => {
     global.fetch = jest.fn(async () => { throw new Error('offline') }) as unknown as typeof fetch
     await expect(geocodeAddress('1 Main St')).rejects.toBeInstanceOf(MapServiceError)
   })
+
+  it('tells a street address from the middle of a town', async () => {
+    const found = (properties?: object) => ({ features: [{ geometry: { coordinates: [-112.07, 33.45] }, properties }] })
+    for (const layer of ['address', 'venue', 'street']) {
+      answer(200, found({ layer }))
+      await expect(geocodeAddress('1 Main St')).resolves.toEqual({ latitude: 33.45, longitude: -112.07, approximate: false })
+    }
+    for (const layer of ['locality', 'postalcode', 'county', 'region', 'country']) {
+      answer(200, found({ layer }))
+      await expect(geocodeAddress('1 Nowhere St, Phoenix')).resolves.toMatchObject({ approximate: true })
+    }
+    answer(200, found())
+    await expect(geocodeAddress('1 Main St')).resolves.toMatchObject({ approximate: false })
+  })
 })

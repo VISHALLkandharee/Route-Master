@@ -92,6 +92,8 @@ export interface RouteProposal {
   orderedJobIds: string[]
   skippedJobIds: string[]
   unlocatedJobIds: string[]
+  /** Looked up just now, and the map only found the town or ZIP code. */
+  approximateJobIds?: string[]
   infeasibleJobIds: string[]
   appointmentConflictJobIds: string[]
   /** minutesLate 0: on time, but ends after work hours. */
