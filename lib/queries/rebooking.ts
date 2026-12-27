@@ -29,7 +29,7 @@ export function useRebookingSuggestions() {
         supabase.rpc('client_visit_stats', { p_today: today }),
         supabase
           .from('clients')
-          .select('id, full_name, phone, service_type, latitude, longitude')
+          .select('id, full_name, phone, service_type, latitude, longitude, pets(name, deleted_at, created_at)')
           .is('deleted_at', null),
         supabase
           .from('jobs')

@@ -39,6 +39,9 @@ import {
 } from "@/lib/queries/clients";
 import { ClientFormSheet } from "@/components/dashboard/clients/client-form-sheet";
 import { ClientImportDialog } from "@/components/dashboard/clients/client-import-dialog";
+import { PetLine } from "@/components/dashboard/pet-list";
+import { activePets } from "@/lib/pets";
+import { format } from "date-fns";
 import { PageTransition } from "@/components/dashboard/page-transition";
 
 const SERVICE_TYPE_LABELS: Record<string, string> = {
@@ -73,7 +76,10 @@ export default function ClientsPage() {
       (c) =>
         c.full_name.toLowerCase().includes(q) ||
         c.phone.includes(q) ||
-        c.address.toLowerCase().includes(q),
+        c.address.toLowerCase().includes(q) ||
+        activePets(c.pets).some((pet) =>
+          `${pet.name} ${pet.breed ?? ""}`.toLowerCase().includes(q),
+        ),
     );
   }, [clients, search]);
 
@@ -121,7 +127,7 @@ export default function ClientsPage() {
         <div className="relative mb-6">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <Input
-            placeholder="Search clients by name, phone, or address..."
+            placeholder="Search by client, pet, phone, or address..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -221,6 +227,7 @@ export default function ClientsPage() {
                         <span className="truncate">{client.address}</span>
                       </span>
                     </div>
+                    <PetLine pets={activePets(client.pets)} date={format(new Date(), "yyyy-MM-dd")} />
                   </div>
 
                   <DropdownMenu>

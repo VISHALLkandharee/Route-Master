@@ -1,6 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { PetsAtStop } from "@/components/dashboard/pet-list";
+import { petsForVisit } from "@/lib/pets";
 import { format, addDays, subDays, parseISO } from "date-fns";
 import dynamic from "next/dynamic";
 import {
@@ -829,8 +831,9 @@ export default function RoutesPage() {
                       )}
                     </div>
 
-                    {/* Job info */}
-                    <div className="flex-1 min-w-0">
+                    {/* Job info. On a phone it takes the full row, so the
+                        buttons drop below instead of squeezing the text. */}
+                    <div className="flex-1 min-w-0 basis-[calc(100%-3rem)] sm:basis-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p
                           className={`font-semibold truncate ${isCompleted ? "text-gray-400 line-through" : "text-gray-900"}`}
@@ -852,6 +855,7 @@ export default function RoutesPage() {
                       <p className="text-xs text-gray-500 mt-0.5">
                         {job.client?.full_name} · {job.address}
                       </p>
+                      <PetsAtStop pets={petsForVisit(job.client?.pets, job.pet_ids)} date={job.scheduled_date} />
                       {(job.client?.notes?.trim() || job.notes?.trim()) && (
                         <details
                           className="mt-2 max-w-2xl rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950"

@@ -5,11 +5,12 @@ import { describeRepeat, seriesHorizon } from '@/lib/recurrence'
 import { trackGoal } from '@/lib/analytics'
 import { visitFieldsForNewClient } from '@/lib/visit-client-change'
 import type { PaymentMethod } from '@/lib/payments'
+import { PET_COLUMNS, type Pet } from '@/lib/pets'
 import { toast } from 'sonner'
 
 export const jobsQueryKey = (date: string) => ['jobs', date] as const
 
-const JOB_SELECT = '*, client:clients(id, full_name, phone, notes)'
+const JOB_SELECT = `*, client:clients(id, full_name, phone, notes, pets(${PET_COLUMNS}))`
 
 /** Save the repeat rule, then create its visits up to the rolling horizon. */
 async function createRepeatingJob(
@@ -30,6 +31,7 @@ async function createRepeatingJob(
       estimated_duration: input.estimated_duration,
       price: input.price ?? null,
       notes: input.notes || null,
+      pet_ids: input.pet_ids ?? null,
     })
     .select('id')
     .single()
@@ -81,6 +83,8 @@ export interface Job {
   completed_at: string | null
   visit_started_at: string | null
   series_id: string | null
+  /** Which of the client's pets this visit is for. Null: all of them. */
+  pet_ids: string[] | null
   paid_at: string | null
   payment_method: PaymentMethod | null
   payment_requested_at: string | null
@@ -91,6 +95,7 @@ export interface Job {
     full_name: string
     phone: string
     notes: string | null
+    pets: Pet[]
   }
 }
 export interface JobInput {
@@ -104,6 +109,7 @@ export interface JobInput {
   notes?: string
   /** 0 or undefined: a one-off visit. Otherwise repeat every N weeks. */
   repeat_weeks?: number
+  pet_ids?: string[] | null
 }
 
 // ─── Read ─────────────────────────────────────────────────────
@@ -118,7 +124,7 @@ export function useJobsByDate(date: string | null) {
     queryFn: async (): Promise<Job[]> => {
       const { data, error } = await supabase
         .from('jobs')
-        .select('*, client:clients(id, full_name, phone, notes)')
+        .select(JOB_SELECT)
         .eq('scheduled_date', date)
         .is('deleted_at', null)
         .order('order_index', { ascending: true })
@@ -170,11 +176,12 @@ export function useCreateJob() {
           estimated_duration: input.estimated_duration,
           price: input.price ?? null,
           notes: input.notes || null,
+          pet_ids: input.pet_ids ?? null,
           address: client.address,
           latitude: client.latitude,
           longitude: client.longitude,
         })
-        .select('*, client:clients(id, full_name, phone, notes)')
+        .select(JOB_SELECT)
         .single()
 
       if (error) {
@@ -247,9 +254,10 @@ export function useUpdateJob() {
           estimated_duration: input.estimated_duration,
           price: input.price ?? null,
           notes: input.notes || null,
+          pet_ids: input.pet_ids ?? null,
         })
         .eq('id', id)
-        .select('*, client:clients(id, full_name, phone, notes)')
+        .select(JOB_SELECT)
         .single()
 
       if (error) {

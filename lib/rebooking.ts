@@ -1,5 +1,6 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns'
 import { firstName } from '@/lib/sms/link'
+import { activePets, joinNames, type Pet } from '@/lib/pets'
 
 export type ServiceType = 'pet_grooming' | 'pool_cleaning' | 'auto_detailing' | 'other'
 
@@ -32,6 +33,7 @@ export interface ClientForRebooking {
   service_type: ServiceType
   latitude: number | null
   longitude: number | null
+  pets?: Pick<Pet, 'name' | 'deleted_at' | 'created_at'>[]
 }
 
 export interface ClientVisitStats {
@@ -137,14 +139,18 @@ export function findRebookingSuggestions(
 export function rebookingMessage(suggestion: RebookingSuggestion, businessName: string): string {
   const name = firstName(suggestion.client.full_name)
   const business = businessName.trim() || 'your service provider'
-  const noun = SERVICE_NOUN[suggestion.client.service_type] ?? 'visit'
+  const pets = activePets(suggestion.client.pets)
+  // A pet's visit is a groom, even if the client was imported as "other".
+  const noun = pets.length > 0 ? 'groom' : SERVICE_NOUN[suggestion.client.service_type] ?? 'visit'
+  // Long lists read badly in a text.
+  const petNames = pets.length > 0 && pets.length <= 3 ? joinNames(pets.map((pet) => pet.name)) : ''
 
   if (suggestion.nearRoute) {
-    return `Hi ${name}, it's ${business}. I'll be in your area today and have an opening. Want me to fit in a ${noun}? Reply with a time that works.`
+    return `Hi ${name}, it's ${business}. I'll be in your area today and have an opening. Want me to fit in a ${noun}${petNames ? ` for ${petNames}` : ''}? Reply with a time that works.`
   }
 
   const daysSince = suggestion.cycleDays + suggestion.daysOverdue
   const weeks = Math.max(1, Math.round(daysSince / 7))
   const since = weeks === 1 ? 'about a week' : `about ${weeks} weeks`
-  return `Hi ${name}, it's ${business}. It's been ${since} since your last ${noun}. Want to book the next one? Reply with a day that works.`
+  return `Hi ${name}, it's ${business}. It's been ${since} since ${petNames ? `${petNames}'s` : 'your'} last ${noun}. Want to book the next one? Reply with a day that works.`
 }

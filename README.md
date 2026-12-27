@@ -168,6 +168,7 @@ After deploying, update these three services with your production URL:
 **Environment Variable**:
 - Set `NEXT_PUBLIC_APP_URL` to `https://routemaster.vishallkumar.com` for production integrations.
 - Apply pending Supabase migrations before deploying code that depends on them. In particular, `20261015000001_security_rate_limits.sql` creates the shared rate limiter. Production API actions fail closed until it is applied.
+- `20261228000001_pets.sql` adds pets. Run it before deploying the code: the Clients and Jobs pages can't load without it. The previous version of the app keeps working after it runs. To undo it, use `supabase/rollback/20261228000001_pets_down.sql`.
 - Add the Twilio production credentials listed in `.env.example` before enabling SMS sending.
 
 ## SMS Configuration

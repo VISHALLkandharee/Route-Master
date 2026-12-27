@@ -25,8 +25,8 @@ interface ClientImportDialogProps {
 }
 
 const TEMPLATE =
-  "full_name,phone,address,email,service_type,preferred_contact,notes\n" +
-  'Jordan Lee,+15551234567,"125 Main St, Springfield, IL 62701",jordan@example.com,pool_cleaning,none,"Gate code: 1234"\n';
+  "full_name,phone,address,email,service_type,preferred_contact,notes,pet_name,pet_breed\n" +
+  'Jordan Lee,+15551234567,"125 Main St, Springfield, IL 62701",jordan@example.com,pet_grooming,none,"Gate code: 1234",Bella,Goldendoodle\n';
 
 export function ClientImportDialog({ open, onOpenChange }: ClientImportDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -105,7 +105,8 @@ export function ClientImportDialog({ open, onOpenChange }: ClientImportDialogPro
           <p className="text-sm font-medium text-gray-900">Prepare your CSV</p>
           <p className="mt-1 text-xs leading-relaxed text-gray-600">
             Required columns: <code>full_name</code>, <code>phone</code>, and <code>address</code>.
-            Optional columns: email, service_type, preferred_contact, and notes. Contact preference
+            Optional columns: email, service_type, preferred_contact, notes, pet_name, and pet_breed.
+            For two pets, write <code>Bella; Max</code> or use one row per pet. Contact preference
             defaults to <code>none</code>; only choose SMS when you have the client’s permission.
           </p>
           <Button type="button" variant="outline" size="sm" className="mt-3" onClick={downloadTemplate}>
@@ -152,6 +153,7 @@ export function ClientImportDialog({ open, onOpenChange }: ClientImportDialogPro
                     <th className="p-2">Row</th>
                     <th className="p-2">Client</th>
                     <th className="p-2">Phone</th>
+                    <th className="p-2">Pets</th>
                     <th className="p-2">Status</th>
                   </tr>
                 </thead>
@@ -161,6 +163,7 @@ export function ClientImportDialog({ open, onOpenChange }: ClientImportDialogPro
                       <td className="p-2 text-gray-500">{row.rowNumber}</td>
                       <td className="p-2">{row.client?.full_name ?? "—"}</td>
                       <td className="p-2">{row.client?.phone ?? "—"}</td>
+                      <td className="p-2">{row.client?.pets.map((pet) => pet.name).join(", ") || "—"}</td>
                       <td className={`p-2 ${row.errors.length ? "text-red-600" : "text-green-700"}`}>
                         {row.errors.length ? row.errors.join("; ") : "Ready"}
                       </td>

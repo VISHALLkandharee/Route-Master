@@ -138,6 +138,18 @@ describe('rebookingMessage', () => {
     const [suggestion] = findRebookingSuggestions([client('a', { full_name: 'Sam' })], [stats('a')], TODAY, [])
     expect(rebookingMessage(suggestion, 'Paws on Wheels')).toContain('about 9 weeks since your last groom')
   })
+
+  it("uses the pets' names", () => {
+    const pets = ['Bella', 'Max'].map((name) => ({ name, deleted_at: null, created_at: '2026-01-01' }))
+    const [suggestion] = findRebookingSuggestions(
+      [client('a', { full_name: 'Sam', service_type: 'other', pets })],
+      [stats('a')],
+      TODAY,
+      [],
+    )
+    expect(rebookingMessage(suggestion, 'Paws on Wheels')).toContain("weeks since Bella and Max's last groom")
+    expect(rebookingMessage({ ...suggestion, nearRoute: true }, 'Paws')).toContain('fit in a groom for Bella and Max?')
+  })
 })
 
 describe('smsHref', () => {

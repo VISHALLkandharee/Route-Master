@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import {
   Sheet,
@@ -28,25 +28,16 @@ import {
   useUpdateClient,
   type Client,
 } from "@/lib/queries/clients";
-
-const clientSchema = z.object({
-  full_name: z.string().min(2, "Name must be at least 2 characters"),
-  phone: z.string().min(7, "Enter a valid phone number"),
-  email: z
-    .union([z.string().email("Enter a valid email"), z.literal("")])
-    .optional(),
-  address: z.string().min(5, "Enter a valid address"),
-  service_type: z.enum(
-    ["pet_grooming", "pool_cleaning", "auto_detailing", "other"],
-    { message: "Please select a service type" },
-  ),
-  preferred_contact: z.enum(["sms", "call", "none"], {
-    message: "Please select a contact preference",
-  }),
-  notes: z.string().optional(),
-});
-
-type ClientFormData = z.infer<typeof clientSchema>;
+import { profileQueryKey, useProfile, type UserProfile } from "@/lib/queries/profile";
+import { activePets } from "@/lib/pets";
+import { PetFields } from "./pet-fields";
+import {
+  clientSchema,
+  EMPTY_CLIENT,
+  petFromForm,
+  petToForm,
+  type ClientFormData,
+} from "./client-form-schema";
 
 interface ClientFormSheetProps {
   open: boolean;
@@ -61,16 +52,6 @@ const SERVICE_TYPE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-const EMPTY_DEFAULTS: ClientFormData = {
-  full_name: "",
-  phone: "",
-  email: "",
-  address: "",
-  service_type: "" as ClientFormData["service_type"],
-  preferred_contact: "none",
-  notes: "",
-};
-
 export function ClientFormSheet({
   open,
   onOpenChange,
@@ -79,6 +60,8 @@ export function ClientFormSheet({
   const isEdit = !!client;
   const createClient = useCreateClient();
   const updateClient = useUpdateClient();
+  const queryClient = useQueryClient();
+  const { data: profile } = useProfile();
 
   const {
     register,
@@ -88,7 +71,7 @@ export function ClientFormSheet({
     formState: { errors },
   } = useForm<ClientFormData>({
     resolver: zodResolver(clientSchema),
-    defaultValues: EMPTY_DEFAULTS,
+    defaultValues: EMPTY_CLIENT,
   });
 
   useEffect(() => {
@@ -103,15 +86,37 @@ export function ClientFormSheet({
             service_type: client.service_type,
             preferred_contact: client.preferred_contact,
             notes: client.notes ?? "",
+            pets: activePets(client.pets).map(petToForm),
           }
-        : EMPTY_DEFAULTS,
+        : {
+            ...EMPTY_CLIENT,
+            // Read once when the form opens. Depending on the profile here
+            // would clear what the user typed when it reloads.
+            service_type:
+              queryClient.getQueryData<UserProfile>(profileQueryKey)?.business_type ??
+              EMPTY_CLIENT.service_type,
+          },
     );
-  }, [open, client, reset]);
+  }, [open, client, reset, queryClient]);
+
+  const [pets, serviceType] = useWatch({ control, name: ["pets", "service_type"] });
+  const showPets =
+    pets.length > 0 ||
+    serviceType === "pet_grooming" ||
+    profile?.business_type === "pet_grooming";
 
   const isPending = createClient.isPending || updateClient.isPending;
 
   const onSubmit = (data: ClientFormData) => {
-    const payload = { ...data, email: data.email || undefined };
+    const keptIds = new Set(data.pets.map((pet) => pet.id));
+    const payload = {
+      ...data,
+      email: data.email || undefined,
+      pets: data.pets.map(petFromForm),
+      removed_pet_ids: activePets(client?.pets)
+        .map((pet) => pet.id)
+        .filter((id) => !keptIds.has(id)),
+    };
 
     if (isEdit && client) {
       updateClient.mutate(
@@ -213,6 +218,8 @@ export function ClientFormSheet({
             )}
           </div>
 
+          {showPets && <PetFields control={control} register={register} errors={errors} />}
+
           <div className="space-y-1.5">
             <Label htmlFor="preferred_contact">Preferred Contact Method</Label>
             <p className="text-xs text-gray-500">
@@ -240,7 +247,7 @@ export function ClientFormSheet({
             <Label htmlFor="notes">Notes (optional)</Label>
             <Textarea
               id="notes"
-              placeholder="Gate code, pet temperament, parking instructions..."
+              placeholder="Gate code, parking instructions..."
               rows={3}
               {...register("notes")}
             />
