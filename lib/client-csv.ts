@@ -1,3 +1,5 @@
+import { MAX_PETS_PER_CLIENT, petsFromCells, type PetInput } from '@/lib/pets'
+
 export const MAX_CLIENT_IMPORT_ROWS = 100
 export const MAX_CLIENT_IMPORT_BYTES = 1024 * 1024
 
@@ -9,6 +11,7 @@ export type ImportedClient = {
   service_type: 'pet_grooming' | 'pool_cleaning' | 'auto_detailing' | 'other'
   preferred_contact: 'sms' | 'call' | 'none'
   notes: string | null
+  pets: PetInput[]
 }
 
 export type ClientCsvRow = {
@@ -94,6 +97,12 @@ export function parseClientCsv(input: string): ClientCsvRow[] {
       ? [`Expected ${headers.length} columns but found ${values.length}`]
       : []
 
+    const pets = petsFromCells(row.pet_name ?? '', row.pet_breed || row.breed || '')
+    if (pets.some((pet) => pet.name.length > 60 || (pet.breed?.length ?? 0) > 80)) {
+      errors.push('Pet name or breed is too long')
+    }
+    if (pets.length > MAX_PETS_PER_CLIENT) errors.push(`Up to ${MAX_PETS_PER_CLIENT} pets per client`)
+
     if (fullName.length < 2) errors.push('Name must be at least 2 characters')
     if (phone.replace(/\D/g, '').length < 7) errors.push('Phone number must contain at least 7 digits')
     if (address.length < 5) errors.push('Address must be at least 5 characters')
@@ -114,6 +123,7 @@ export function parseClientCsv(input: string): ClientCsvRow[] {
             service_type: serviceType as ImportedClient['service_type'],
             preferred_contact: preferredContact as ImportedClient['preferred_contact'],
             notes: row.notes || null,
+            pets,
           },
     }
   })

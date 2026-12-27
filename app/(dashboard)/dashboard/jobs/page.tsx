@@ -66,6 +66,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useUIStore } from "@/lib/store/ui-store";
 import Link from "next/link";
+import { PetLine } from "@/components/dashboard/pet-list";
+import { petsForVisit } from "@/lib/pets";
 import { PageTransition } from "@/components/dashboard/page-transition";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -313,6 +315,7 @@ export default function JobsPage() {
                     </span>
                     {job.price != null && <span>{formatMoney(job.price)}</span>}
                   </div>
+                  <PetLine pets={petsForVisit(job.client?.pets, job.pet_ids)} date={job.scheduled_date} />
                 </div>
 
                 <DropdownMenu>

@@ -27,6 +27,7 @@ import { format, parseISO } from "date-fns";
 import { useClients } from "@/lib/queries/clients";
 import { useCreateJob, useUpdateJob, type Job } from "@/lib/queries/jobs";
 import { titleForNewClient } from "@/lib/visit-client-change";
+import { activePets, petDescription, petIdsToSave } from "@/lib/pets";
 import { REPEAT_OPTIONS, seriesDates, seriesHorizon } from "@/lib/recurrence";
 
 const SERVICE_TYPE_LABELS: Record<string, string> = {
@@ -54,6 +55,8 @@ const jobSchema = z.object({
     .optional(),
   notes: z.string().optional(),
   repeat_weeks: z.number().int().min(0).max(52),
+  // Null: every pet of the client.
+  pet_ids: z.array(z.string()).min(1, "Choose at least one pet").nullable(),
 }).refine(
   (data) => !data.latest_start_time || data.latest_start_time > data.scheduled_time,
   { message: "Latest start must be after earliest start", path: ["latest_start_time"] },
@@ -105,6 +108,7 @@ export function JobFormSheet({
       price: undefined,
       notes: "",
       repeat_weeks: 0,
+      pet_ids: null,
     },
   });
 
@@ -125,6 +129,7 @@ export function JobFormSheet({
             price: job.price ?? undefined,
             notes: job.notes ?? "",
             repeat_weeks: 0,
+            pet_ids: job.pet_ids,
           }
         : {
             client_id: defaultClient?.id ?? "",
@@ -138,6 +143,7 @@ export function JobFormSheet({
             price: undefined,
             notes: "",
             repeat_weeks: 0,
+            pet_ids: null,
           },
     );
   }, [open, job, defaultDate, defaultClientId, clients, reset]);
@@ -155,7 +161,12 @@ export function JobFormSheet({
 
   const isPending = createJob.isPending || updateJob.isPending;
 
-  const onSubmit = (data: JobFormData) => {
+  const chosenClientId = watch("client_id");
+  const pets = activePets(clients?.find((c) => c.id === chosenClientId)?.pets);
+  const chosenPetIds = watch("pet_ids");
+
+  const onSubmit = (values: JobFormData) => {
+    const data = { ...values, pet_ids: petIdsToSave(values.pet_ids, pets) };
     if (isEdit && job) {
       // Editing changes this visit only; repeat_weeks applies to new jobs.
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -206,6 +217,7 @@ export function JobFormSheet({
                       );
                     }
                     field.onChange(value);
+                    setValue("pet_ids", null);
                   }}
                 >
                   <SelectTrigger
@@ -235,6 +247,41 @@ export function JobFormSheet({
               <p className="text-red-500 text-xs">{errors.client_id.message}</p>
             )}
           </div>
+
+          {pets.length > 1 && (
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium">Pets for this visit</legend>
+              {pets.map((pet) => {
+                const chosen = chosenPetIds ?? pets.map((p) => p.id);
+                const description = petDescription(pet);
+                return (
+                  <label key={pet.id} className="flex items-center gap-2 py-1 text-sm text-gray-900">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-blue-600"
+                      checked={chosen.includes(pet.id)}
+                      onChange={(e) =>
+                        setValue(
+                          "pet_ids",
+                          pets
+                            .map((p) => p.id)
+                            .filter((id) => (id === pet.id ? e.target.checked : chosen.includes(id))),
+                          { shouldValidate: true },
+                        )
+                      }
+                    />
+                    <span>
+                      {pet.name}
+                      {description && <span className="text-gray-500"> · {description}</span>}
+                    </span>
+                  </label>
+                );
+              })}
+              {errors.pet_ids && (
+                <p className="text-red-500 text-xs">{errors.pet_ids.message}</p>
+              )}
+            </fieldset>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="title">Job Title</Label>

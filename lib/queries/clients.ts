@@ -9,6 +9,7 @@ import {
   normalizeClientPhone,
   type ImportedClient,
 } from '@/lib/client-csv'
+import { PET_COLUMNS, type Pet, type PetInput } from '@/lib/pets'
 
 export const clientsQueryKey = ['clients'] as const
 
@@ -24,6 +25,7 @@ export interface Client {
   service_type: 'pet_grooming' | 'pool_cleaning' | 'auto_detailing' | 'other'
   metadata: Record<string, unknown>
   notes: string | null
+  pets: Pet[]
   created_at: string
   updated_at: string
 }
@@ -36,9 +38,54 @@ export interface ClientInput {
   preferred_contact: 'sms' | 'call' | 'none'
   service_type: 'pet_grooming' | 'pool_cleaning' | 'auto_detailing' | 'other'
   notes?: string
+  /** The client's full list of pets. Left out: pets are not touched. */
+  pets?: PetInput[]
+  /** Pets the user took off this client in the form. */
+  removed_pet_ids?: string[]
 }
 
+const PETS_NOT_SAVED =
+  "The client was saved, but the pets weren't. Open the client and save the pets again."
 
+/**
+ * Save a client's pets in one request, so either all changes land or none.
+ * Removed pets are soft-deleted. Only the ones the user removed: a pet added
+ * on another device since the form opened must stay.
+ */
+async function savePets(
+  supabase: ReturnType<typeof createClient>,
+  userId: string,
+  clientId: string,
+  pets: PetInput[],
+  removedIds: string[] = [],
+) {
+  const { data: saved, error: savedError } = await supabase
+    .from('pets')
+    .select(PET_COLUMNS)
+    .eq('client_id', clientId)
+    .is('deleted_at', null)
+  if (savedError) throw savedError
+
+  const now = Date.now()
+  const before = (saved ?? []) as unknown as Pet[]
+  const createdAt = new Map(before.map((pet) => [pet.id, pet.created_at]))
+  const rows = [
+    ...pets.map((pet, index) => ({
+      ...pet,
+      id: pet.id ?? crypto.randomUUID(),
+      deleted_at: null as string | null,
+      // Keeps the order they were typed in.
+      created_at: (pet.id && createdAt.get(pet.id)) || new Date(now + index).toISOString(),
+    })),
+    ...before
+      .filter((pet) => removedIds.includes(pet.id))
+      .map((pet) => ({ ...pet, deleted_at: new Date(now).toISOString() })),
+  ].map((pet) => ({ ...pet, user_id: userId, client_id: clientId }))
+  if (rows.length === 0) return
+
+  const { error } = await supabase.from('pets').upsert(rows)
+  if (error) throw error
+}
 
 async function geocodeClientAddress(address: string): Promise<{ latitude: number | null; longitude: number | null }> {
   try {
@@ -107,12 +154,13 @@ export function useClients() {
     queryFn: async (): Promise<Client[]> => {
       const { data, error } = await supabase
         .from('clients')
-        .select('*')
+        .select(`*, pets(${PET_COLUMNS})`)
         .is('deleted_at', null)
+        .is('pets.deleted_at', null)
         .order('full_name', { ascending: true })
 
       if (error) throw error
-      return data
+      return data as unknown as Client[]
     },
   })
 }
@@ -124,7 +172,9 @@ export function useCreateClient() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (input: ClientInput) => {
+    mutationFn: async (values: ClientInput) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { pets, removed_pet_ids, ...input } = values
       const userId = await getSignedInUserId(supabase)
       if (!userId) throw new Error('Not authenticated')
 
@@ -136,6 +186,16 @@ export function useCreateClient() {
         .single()
 
       if (error) throw error
+
+      if (pets?.length) {
+        try {
+          await savePets(supabase, userId, data.id, pets)
+        } catch (petsError) {
+          // Failing here would invite a second try and a duplicate client.
+          console.error('Could not save pets:', petsError)
+          toast.error(PETS_NOT_SAVED, { duration: 10000 })
+        }
+      }
 
       // Geocode in background — fire and forget
       geocodeClientAddress(input.address).then(({ latitude, longitude }) => {
@@ -199,19 +259,54 @@ export function useImportClients() {
         const email = normalizeClientEmail(client.email)
         const phone = normalizeClientPhone(client.phone)
         if ((email && knownEmails.has(email)) || (phone && knownPhones.has(phone))) {
-          skipped += 1
+          // Many lists have one row per pet. Keep the extra pets with the
+          // client from the earlier row instead of losing them.
+          const earlier = uniqueClients.find(
+            (row) =>
+              (email && normalizeClientEmail(row.email) === email) ||
+              (phone && normalizeClientPhone(row.phone) === phone),
+          )
+          const extraPets = client.pets.filter(
+            (pet) => !earlier?.pets.some((known) => known.name.toLowerCase() === pet.name.toLowerCase()),
+          )
+          if (earlier && extraPets.length > 0) {
+            earlier.pets.push(...extraPets)
+          } else {
+            skipped += 1
+          }
           continue
         }
-        uniqueClients.push(client)
+        uniqueClients.push({ ...client, pets: [...client.pets] })
         if (email) knownEmails.add(email)
         if (phone) knownPhones.add(phone)
       }
 
       if (uniqueClients.length > 0) {
+        const rows = uniqueClients.map((client) => ({ ...client, id: crypto.randomUUID(), user_id: userId }))
         const { error } = await supabase.from('clients').insert(
-          uniqueClients.map((client) => ({ ...client, user_id: userId })),
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          rows.map(({ pets, ...client }) => client),
         )
         if (error) throw new Error('Could not import clients. No clients were added; please retry.')
+
+        const now = Date.now()
+        const pets = rows.flatMap((client) =>
+          client.pets.map((pet, index) => ({
+            ...pet,
+            user_id: userId,
+            client_id: client.id,
+            created_at: new Date(now + index).toISOString(),
+          })),
+        )
+        if (pets.length > 0) {
+          const { error: petsError } = await supabase.from('pets').insert(pets)
+          if (petsError) {
+            console.error('Could not import pets:', petsError)
+            toast.error("The clients were imported, but their pets weren't. Add the pets in each client.", {
+              duration: 10000,
+            })
+          }
+        }
       }
 
       return { imported: uniqueClients.length, skipped }
@@ -231,7 +326,7 @@ export function useUpdateClient() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ id, ...input }: ClientInput & { id: string }) => {
+    mutationFn: async ({ id, pets, removed_pet_ids, ...input }: ClientInput & { id: string }) => {
       const { data: existing } = await supabase
         .from('clients')
         .select('address')
@@ -250,6 +345,17 @@ export function useUpdateClient() {
         .single()
 
       if (error) throw error
+
+      if (pets) {
+        try {
+          const userId = await getSignedInUserId(supabase)
+          if (!userId) throw new Error('Not authenticated')
+          await savePets(supabase, userId, id, pets, removed_pet_ids)
+        } catch (petsError) {
+          console.error('Could not save pets:', petsError)
+          toast.error(PETS_NOT_SAVED, { duration: 10000 })
+        }
+      }
 
       if (addressChanged) {
         const plannedDays = await moveUpcomingVisits(supabase, id, {
