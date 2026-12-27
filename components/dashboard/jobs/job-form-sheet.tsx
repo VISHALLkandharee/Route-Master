@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,7 +25,8 @@ import {
 } from "@/components/ui/select";
 import { format, parseISO } from "date-fns";
 import { useClients } from "@/lib/queries/clients";
-import { useCreateJob, useUpdateJob, type Job } from "@/lib/queries/jobs";
+import { useBookedVisits, useCreateJob, useUpdateJob, type Job } from "@/lib/queries/jobs";
+import { visitsOverlap } from "@/lib/visit-overlap";
 import { titleForNewClient } from "@/lib/visit-client-change";
 import { activePets, petDescription, petIdsToSave } from "@/lib/pets";
 import { REPEAT_OPTIONS, seriesDates, seriesHorizon } from "@/lib/recurrence";
@@ -112,8 +113,21 @@ export function JobFormSheet({
     },
   });
 
+  // The form is filled once each time it opens. The client list also reloads
+  // on its own (a new address was found, for example), and filling the form
+  // again then would wipe what the user has typed.
+  const filledFor = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      filledFor.current = null;
+      return;
+    }
+    // A preselected client can only be filled in once the list has loaded.
+    const waiting = !job && !!defaultClientId && !clients;
+    const target = `${job?.id ?? "new"}|${defaultDate}|${defaultClientId ?? ""}|${waiting}`;
+    if (filledFor.current === target) return;
+    filledFor.current = target;
     const defaultClient = defaultClientId
       ? clients?.find((c) => c.id === defaultClientId)
       : undefined;
@@ -160,6 +174,29 @@ export function JobFormSheet({
       : [];
 
   const isPending = createJob.isPending || updateJob.isPending;
+
+  const [startTime, latestStart, duration] = watch([
+    "scheduled_time",
+    "latest_start_time",
+    "estimated_duration",
+  ]);
+  const visitDates = repeatPreview.length > 0 ? repeatPreview : scheduledDate ? [scheduledDate] : [];
+  const { data: booked } = useBookedVisits(visitDates, open && !isLocked);
+  const overlaps =
+    startTime && duration > 0
+      ? (booked ?? []).filter(
+          (visit) =>
+            visit.id !== job?.id &&
+            visitDates.some((date) =>
+              visitsOverlap(visit, {
+                scheduled_date: date,
+                scheduled_time: startTime,
+                latest_start_time: latestStart,
+                estimated_duration: duration,
+              }),
+            ),
+        )
+      : [];
 
   const chosenClientId = watch("client_id");
   const pets = activePets(clients?.find((c) => c.id === chosenClientId)?.pets);
@@ -341,6 +378,23 @@ export function JobFormSheet({
               <p className="text-red-500 text-xs">{errors.latest_start_time.message}</p>
             )}
           </div>
+
+          {overlaps.length > 0 && (
+            <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              <p className="font-semibold">You already have a visit at this time:</p>
+              <ul className="mt-1 space-y-0.5">
+                {overlaps.slice(0, 3).map((visit) => (
+                  <li key={visit.id}>
+                    {visit.client?.full_name ?? "Client"}, {format(parseISO(visit.scheduled_date), "MMM d")} at{" "}
+                    {format(parseISO(`${visit.scheduled_date}T${visit.scheduled_time}`), "h:mm a")} for{" "}
+                    {visit.estimated_duration} min
+                  </li>
+                ))}
+                {overlaps.length > 3 && <li>and {overlaps.length - 3} more</li>}
+              </ul>
+              <p className="mt-1">You can still save it.</p>
+            </div>
+          )}
 
           {!isEdit && (
             <div className="space-y-1.5">

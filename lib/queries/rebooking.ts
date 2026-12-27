@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { createClient } from '@/lib/supabase/client'
+import { fetchPastVisits } from '@/lib/queries/jobs'
 import {
   clientsWithoutLastVisit,
   findRebookingSuggestions,
@@ -28,7 +29,7 @@ export function useRebookingSuggestions() {
     queryKey: [...rebookingQueryKey, today],
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<RebookingData> => {
-      const [statsResult, clientsResult, todayJobsResult, profileResult] = await Promise.all([
+      const [statsResult, clientsResult, todayJobsResult, profileResult, pastVisits] = await Promise.all([
         supabase.rpc('client_visit_stats', { p_today: today }),
         supabase
           .from('clients')
@@ -41,6 +42,7 @@ export function useRebookingSuggestions() {
           .is('deleted_at', null)
           .neq('status', 'cancelled'),
         supabase.from('users').select('full_name, business_name').single(),
+        fetchPastVisits(supabase, today),
       ])
 
       if (statsResult.error) throw statsResult.error
@@ -52,7 +54,12 @@ export function useRebookingSuggestions() {
         .filter((job) => job.latitude !== null && job.longitude !== null)
         .map((job) => ({ latitude: Number(job.latitude), longitude: Number(job.longitude) }))
 
-      const clients = (clientsResult.data ?? []) as unknown as ClientForRebooking[]
+      // Until the user says whether a recent visit happened, we don't know when
+      // this client is due. Texting "it's been 8 weeks" could be wrong.
+      const undecided = new Set(pastVisits.map((visit) => visit.client_id))
+      const clients = ((clientsResult.data ?? []) as unknown as ClientForRebooking[]).filter(
+        (client) => !undecided.has(client.id),
+      )
       const stats = (statsResult.data ?? []) as ClientVisitStats[]
 
       return {

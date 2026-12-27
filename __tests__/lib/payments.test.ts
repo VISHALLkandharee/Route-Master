@@ -7,6 +7,7 @@ import {
   paymentLinks,
   paymentNote,
   paymentRequestMessage,
+  parsePrice,
   paymentState,
   type PaymentHandles,
 } from '@/lib/payments'
@@ -182,10 +183,22 @@ describe('paymentState', () => {
     expect(paymentState(done, null)).toBe('untracked')
   })
 
-  it('has nothing to collect for unfinished or unpriced visits', () => {
+  it('points out a finished visit with no price', () => {
+    expect(paymentState({ ...done, price: null }, since)).toBe('no_price')
+    expect(paymentState({ ...done, price: null }, undefined)).toBe('untracked')
+  })
+
+  it('has nothing to collect for unfinished or free visits', () => {
     expect(paymentState({ ...done, status: 'in_progress' }, since)).toBe('none')
-    expect(paymentState({ ...done, price: null }, since)).toBe('none')
+    expect(paymentState({ ...done, status: 'pending', price: null }, since)).toBe('none')
     expect(paymentState({ ...done, price: 0 }, since)).toBe('none')
+  })
+})
+
+describe('parsePrice', () => {
+  it('reads what people type and refuses the rest', () => {
+    expect(['85', '$85.50', ' 1,250 ', '0'].map(parsePrice)).toEqual([85, 85.5, 1250, 0])
+    expect(['', 'abc', '-5', '8,5', '1.234', '999999'].map(parsePrice)).toEqual([null, null, null, null, null, null])
   })
 })
 

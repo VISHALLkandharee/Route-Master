@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { CheckCircle2, MessageSquare, Wallet } from "lucide-react";
+import { CheckCircle2, DollarSign, MessageSquare, Wallet } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useUnpaidJobs, UNPAID_LIMIT } from "@/lib/queries/payments";
+import { useUnpaidJobs, UNPAID_LIMIT, type UnpaidJob } from "@/lib/queries/payments";
 import { useProfile } from "@/lib/queries/profile";
 import { formatMoney, hasPaymentOption } from "@/lib/payments";
 import { useRequestPayment } from "@/components/dashboard/payments/use-request-payment";
@@ -14,6 +14,7 @@ import {
   MarkPaidDialog,
   type MarkPaidTarget,
 } from "@/components/dashboard/payments/mark-paid-dialog";
+import { PriceDialog } from "@/components/dashboard/payments/price-dialog";
 
 const COLLAPSED_COUNT = 5;
 
@@ -26,12 +27,15 @@ export function UnpaidCard() {
   const { data: profile } = useProfile();
   const requestPayment = useRequestPayment();
   const [expanded, setExpanded] = useState(false);
+  const [pricing, setPricing] = useState<UnpaidJob | null>(null);
   const [paying, setPaying] = useState<MarkPaidTarget | null>(null);
 
   if (isError || !jobs || jobs.length === 0) return null;
 
   const total = jobs.reduce((sum, job) => sum + (job.price ?? 0), 0);
   const shown = expanded ? jobs : jobs.slice(0, COLLAPSED_COUNT);
+  const priced = jobs.filter((job) => job.price !== null).length;
+  const noPrice = jobs.length - priced;
   const more = jobs.length >= UNPAID_LIMIT;
 
   return (
@@ -43,9 +47,11 @@ export function UnpaidCard() {
             Unpaid visits
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            {more ? "At least " : ""}
-            {formatMoney(total)} to collect from {jobs.length}
-            {more ? "+" : ""} completed visit{jobs.length === 1 ? "" : "s"}
+            {more && priced > 0 ? "At least " : ""}
+            {priced > 0 &&
+              `${formatMoney(total)} to collect from ${priced}${more ? "+" : ""} completed visit${priced === 1 ? "" : "s"}`}
+            {priced > 0 && noPrice > 0 && ". "}
+            {noPrice > 0 && `${noPrice} finished visit${noPrice === 1 ? " has" : "s have"} no price yet`}
           </p>
           {profile && !hasPaymentOption(profile) && (
             <p className="text-xs text-amber-800 mt-2">
@@ -69,16 +75,23 @@ export function UnpaidCard() {
                 </p>
                 <p className="text-xs text-gray-500">
                   {format(parseISO(job.scheduled_date), "MMM d")} ·{" "}
-                  {formatMoney(job.price ?? 0)}
+                  {job.price === null ? "No price yet" : formatMoney(job.price)}
                   {job.payment_requested_at &&
                     ` · Asked ${format(new Date(job.payment_requested_at), "MMM d")}`}
                 </p>
               </div>
               <div className="flex gap-2 shrink-0">
-                <Button size="sm" variant="outline" onClick={() => requestPayment(job)}>
-                  <MessageSquare className="w-3.5 h-3.5 mr-1" />
-                  {job.payment_requested_at ? "Remind" : "Request"}
-                </Button>
+                {job.price === null ? (
+                  <Button size="sm" variant="outline" onClick={() => setPricing(job)}>
+                    <DollarSign className="w-3.5 h-3.5 mr-1" />
+                    Add price
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => requestPayment(job)}>
+                    <MessageSquare className="w-3.5 h-3.5 mr-1" />
+                    {job.payment_requested_at ? "Remind" : "Request"}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   onClick={() =>
@@ -109,6 +122,7 @@ export function UnpaidCard() {
         )}
       </CardContent>
 
+      <PriceDialog key={pricing?.id} job={pricing} onClose={() => setPricing(null)} />
       <MarkPaidDialog job={paying} onClose={() => setPaying(null)} />
     </Card>
   );

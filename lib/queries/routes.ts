@@ -94,6 +94,8 @@ export interface RouteProposal {
   unlocatedJobIds: string[]
   infeasibleJobIds: string[]
   appointmentConflictJobIds: string[]
+  /** minutesLate 0: on time, but ends after work hours. */
+  appointmentConflicts?: { jobId: string; minutesLate: number }[]
   totalJobCount: number
   appointmentSnapshot: {
     jobId: string
@@ -250,6 +252,7 @@ export function useOptimizeRoute() {
 
       queryClient.invalidateQueries({ queryKey: routesQueryKey(proposal.date) })
       queryClient.invalidateQueries({ queryKey: jobsQueryKey(proposal.date) })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       setAppliedProposal(proposal)
       trackGoal('route_optimized')
       if (proposal.skippedJobIds.length > 0) {

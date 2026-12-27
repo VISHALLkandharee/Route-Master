@@ -84,6 +84,14 @@ export function formatMoney(amount: number): string {
   return usd.format(amount)
 }
 
+/** "85", "$85.50" or "1,250" as a number. Null when it isn't a price. */
+export function parsePrice(text: string): number | null {
+  const cleaned = text.trim().replace(/^\$/, '').replace(/,(?=\d{3}(\D|$))/g, '')
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null
+  const amount = Number(cleaned)
+  return amount <= 100000 ? amount : null
+}
+
 /** Amount as it goes into a payment link: "85" or "85.50", never "$". */
 function linkAmount(amount: number): string {
   const cents = Math.round(amount * 100)
@@ -170,7 +178,7 @@ export function paymentRequestMessage(input: PaymentRequestInput): string {
   return parts.join('\n\n')
 }
 
-export type PaymentState = 'paid' | 'unpaid' | 'untracked' | 'none'
+export type PaymentState = 'paid' | 'unpaid' | 'no_price' | 'untracked' | 'none'
 
 export interface PaymentFields {
   status: string
@@ -183,14 +191,15 @@ export interface PaymentFields {
  * - paid: payment recorded
  * - unpaid: completed, priced, and completed after payment tracking began
  * - untracked: completed before payment tracking began (unknown, not counted as owed)
- * - none: not completed yet, or no price
+ * - no_price: like unpaid, but nobody wrote down a price
+ * - none: not completed yet, or free (a price of 0)
  */
 export function paymentState(job: PaymentFields, trackedSince: string | null | undefined): PaymentState {
   if (job.paid_at) return 'paid'
-  if (job.status !== 'completed' || !job.price || job.price <= 0) return 'none'
+  if (job.status !== 'completed' || (job.price !== null && job.price <= 0)) return 'none'
   // Unknown start (profile still loading, or the database not migrated yet):
   // claim nothing rather than label every past visit unpaid.
   if (!trackedSince) return 'untracked'
   if (!job.completed_at || Date.parse(job.completed_at) < Date.parse(trackedSince)) return 'untracked'
-  return 'unpaid'
+  return job.price === null ? 'no_price' : 'unpaid'
 }

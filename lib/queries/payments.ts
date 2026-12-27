@@ -26,7 +26,8 @@ export interface UnpaidJob extends PayableJob {
 }
 
 /**
- * Completed, priced visits with no payment recorded, newest first. Visits
+ * Completed visits with no payment recorded, newest first. A price of 0 is
+ * free and left out; a missing price is included, so it isn't forgotten. Visits
  * completed before payment tracking began are left out: nobody recorded
  * whether those were paid.
  */
@@ -46,7 +47,8 @@ export function useUnpaidJobs() {
         .eq('status', 'completed')
         .is('paid_at', null)
         .is('deleted_at', null)
-        .gt('price', 0)
+        // No price is not the same as free: someone forgot to write it down.
+        .or('price.is.null,price.gt.0')
         .gte('completed_at', trackedSince!)
         .order('scheduled_date', { ascending: false })
         .limit(UNPAID_LIMIT)
@@ -65,15 +67,38 @@ function refreshAfterPayment(queryClient: ReturnType<typeof useQueryClient>, dat
   queryClient.invalidateQueries({ queryKey: unpaidQueryKey })
 }
 
+/** Write down the price of a finished visit that has none. */
+export function useSetJobPrice() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ id, price }: { id: string; date: string; price: number }) => {
+      const { error } = await supabase.from('jobs').update({ price }).eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => toast.success('Price saved'),
+    onError: (err: Error) => {
+      console.error('Set price error:', err)
+      toast.error('Could not save the price.')
+    },
+    onSettled: (_data, _err, vars) => refreshAfterPayment(queryClient, vars.date),
+  })
+}
+
 export function useMarkJobPaid() {
   const supabase = createClient()
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ id, method }: { id: string; date: string; method: PaymentMethod }) => {
+    mutationFn: async ({ id, method, price }: { id: string; date: string; method: PaymentMethod; price?: number }) => {
       const { data, error } = await supabase
         .from('jobs')
-        .update({ paid_at: new Date().toISOString(), payment_method: method })
+        .update({
+          paid_at: new Date().toISOString(),
+          payment_method: method,
+          ...(price === undefined ? {} : { price }),
+        })
         .eq('id', id)
         .select('id')
         .maybeSingle()

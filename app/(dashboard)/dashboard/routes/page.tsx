@@ -614,12 +614,18 @@ export default function RoutesPage() {
 
                     {optimizeRoute.proposal.orderedJobIds.length > 1 && optimizeRoute.proposal.appointmentConflictJobIds.length > 0 && (
                       <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
-                        <p className="font-semibold">The road route includes these stops, but {optimizeRoute.proposal.appointmentConflictJobIds.length} appointment time(s) may have passed or conflict with your work hours.</p>
-                        <p className="mt-1">Review the order, then confirm timing with the affected clients. Routemaster keeps the stops in the route instead of dropping them.</p>
+                        <p className="font-semibold">{optimizeRoute.proposal.appointmentConflictJobIds.length === 1 ? "1 stop doesn’t" : `${optimizeRoute.proposal.appointmentConflictJobIds.length} stops don’t`} fit the booked time or your work hours. Your other clients keep their times.</p>
+                        <p className="mt-1">Check the time with these clients, or move the visit. Nothing is dropped from the route.</p>
                         <ul className="mt-2 list-disc space-y-1 pl-5">
                           {optimizeRoute.proposal.appointmentConflictJobIds.map((jobId) => {
                             const job = jobs?.find((item) => item.id === jobId);
-                            return <li key={jobId}>{job?.title ?? "Scheduled job"} — {job?.client?.full_name ?? "Client"}</li>;
+                            const late = optimizeRoute.proposal?.appointmentConflicts?.find((item) => item.jobId === jobId)?.minutesLate;
+                            return (
+                              <li key={jobId}>
+                                {job?.title ?? "Scheduled job"} — {job?.client?.full_name ?? "Client"}
+                                {late !== undefined && (late > 0 ? `: about ${formatDuration(late)} late` : ": ends after your work hours")}
+                              </li>
+                            );
                           })}
                         </ul>
                       </div>

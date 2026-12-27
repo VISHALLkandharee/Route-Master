@@ -33,7 +33,7 @@ export interface ClientForRebooking {
   service_type: ServiceType
   latitude: number | null
   longitude: number | null
-  /** Set by the user or an import; see 20261228000002_client_last_visit.sql. */
+  /** Set by the user or an import; see 20261227171903_client_last_visit.sql. */
   last_visit_on?: string | null
   repeat_weeks?: number | null
   pets?: Pick<Pet, 'name' | 'deleted_at' | 'created_at'>[]
