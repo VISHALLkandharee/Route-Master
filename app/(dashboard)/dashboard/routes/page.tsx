@@ -459,17 +459,19 @@ export default function RoutesPage() {
     return "The road-routing service could not build a driving path to this stop. Check its address and location, then try again.";
   };
 
+  const hasMap = !!route && (!!mapStart || mapStops.length > 0);
+
   return (
     <PageTransition>
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
-          <h1 className="text-2xl font-bold text-gray-900">Routes</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Routes</h1>
         </div>
 
         {/* Date Navigator */}
-        <div className="flex items-center justify-between bg-white border border-gray-100 rounded-xl p-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={() => goToDay(-1)}>
+        <div className="mb-5 flex items-center justify-between rounded-xl border border-gray-200 bg-white p-3">
+          <Button variant="ghost" size="icon" aria-label="Previous day" onClick={() => goToDay(-1)}>
             <ChevronLeft className="w-4 h-4" />
           </Button>
           <div className="text-center">
@@ -487,7 +489,7 @@ export default function RoutesPage() {
             {isToday && <p className="text-xs text-gray-400">Today</p>}
             <DateJump value={selectedDate} onChange={(day) => { setReplanningDate(null); setSelectedDate(day); }} />
           </div>
-          <Button variant="ghost" size="icon" onClick={() => goToDay(1)}>
+          <Button variant="ghost" size="icon" aria-label="Next day" onClick={() => goToDay(1)}>
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
@@ -518,7 +520,7 @@ export default function RoutesPage() {
                 <Briefcase className="w-7 h-7 text-blue-600" />
               </div>
               <h3 className="font-semibold text-gray-900 mb-1">
-                No jobs to route today
+                {isToday ? "No jobs to route today" : "No jobs to route on this day"}
               </h3>
               <p className="text-gray-500 text-sm">
                 Add jobs for this day first, then come back to optimize your
@@ -724,44 +726,38 @@ export default function RoutesPage() {
           </Card>
         )}
 
-        {/* Stats */}
+        {/* On a computer the map stays beside the stops. */}
+        <div className={hasMap ? "xl:grid xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start xl:gap-6" : ""}>
         {route && (
-          <div className="grid grid-cols-2 gap-4 mb-6">
+          <div className="mb-6 xl:sticky xl:top-20 xl:order-2">
             <Card>
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className="w-9 h-9 bg-blue-50 rounded-lg flex items-center justify-center">
-                  <RouteIcon className="w-4 h-4 text-blue-600" />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-gray-900">
+              <dl className="grid grid-cols-2 divide-x divide-gray-200">
+                <div className="px-4 py-3">
+                  <dt className="flex items-center gap-1.5 text-sm text-gray-600">
+                    <RouteIcon className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                    Total distance
+                  </dt>
+                  <dd className="text-xl font-bold tabular-nums text-gray-900">
                     {route.total_distance_km == null ? "—" : distance(route.total_distance_km)}
-                  </p>
-                  <p className="text-xs text-gray-500">Total distance</p>
+                  </dd>
                 </div>
-              </CardContent>
+                <div className="px-4 py-3">
+                  <dt className="flex items-center gap-1.5 text-sm text-gray-600">
+                    <Clock className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                    Drive time
+                  </dt>
+                  <dd className="text-xl font-bold tabular-nums text-gray-900">
+                    {route.total_duration_mins ? formatDuration(route.total_duration_mins) : "—"}
+                  </dd>
+                </div>
+              </dl>
+              {hasMap && (
+                // "isolate" keeps the map's own layers under the menus.
+                <div className="isolate h-[340px] border-t border-gray-200 xl:h-[460px]">
+                  <RouteMap start={mapStart} stops={mapStops} geometry={geometry} />
+                </div>
+              )}
             </Card>
-            <Card>
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className="w-9 h-9 bg-amber-50 rounded-lg flex items-center justify-center">
-                  <Clock className="w-4 h-4 text-amber-600" />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-gray-900">
-                    {route.total_duration_mins
-                      ? formatDuration(route.total_duration_mins)
-                      : "—"}
-                  </p>
-                  <p className="text-xs text-gray-500">Drive time</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Map */}
-        {route && (mapStart || mapStops.length > 0) && (
-          <div className="h-[400px] mb-6 border border-gray-100 rounded-xl overflow-hidden">
-            <RouteMap start={mapStart} stops={mapStops} geometry={geometry} />
           </div>
         )}
 
@@ -770,7 +766,7 @@ export default function RoutesPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold text-gray-900">
-                Today&apos;s Stops
+                {isToday ? "Today’s stops" : "Stops"}
               </h2>
               {route?.status === "optimized" && (
                 <Button
@@ -805,22 +801,24 @@ export default function RoutesPage() {
                   );
 
               return (
-                <motion.div
+                <div
                   key={job.id}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  className={`bg-white border rounded-xl p-4 transition-all ${
+                  className={`relative bg-white border rounded-xl p-4 ${
+                    // Joins this stop to the next one, like a route on a map.
+                    orderedJobIds.length > 0 && index < sortedJobs.length - 1
+                      ? "after:absolute after:left-[33px] after:top-full after:h-3 after:w-0.5 after:bg-blue-300"
+                      : ""
+                  } ${
                     isCurrent
                       ? "border-blue-400 shadow-md shadow-blue-100 ring-2 ring-blue-100"
                       : isCompleted
-                        ? "border-green-100 bg-green-50/30 opacity-70"
+                        ? "border-green-200"
                         : isCancelled
-                          ? "border-gray-100 opacity-50"
-                          : "border-gray-100"
+                          ? "border-gray-200 opacity-50"
+                          : "border-gray-200"
                   }`}
                 >
-                  <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
+                  <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4 xl:flex-wrap">
                     {/* Stop number */}
                     <div
                       className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm flex-shrink-0 ${
@@ -828,7 +826,9 @@ export default function RoutesPage() {
                           ? "bg-green-600 text-white"
                           : isCurrent
                             ? "bg-blue-600 text-white"
-                            : "bg-gray-100 text-gray-500"
+                            : orderedJobIds.length > 0
+                              ? "bg-blue-100 text-blue-800"
+                              : "bg-gray-100 text-gray-500"
                       }`}
                     >
                       {isCompleted ? (
@@ -842,10 +842,10 @@ export default function RoutesPage() {
 
                     {/* Job info. On a phone it takes the full row, so the
                         buttons drop below instead of squeezing the text. */}
-                    <div className="flex-1 min-w-0 basis-[calc(100%-3rem)] sm:basis-0">
+                    <div className="flex-1 min-w-0 basis-[calc(100%-3rem)] sm:basis-0 xl:basis-[calc(100%-4rem)]">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p
-                          className={`font-semibold truncate ${isCompleted ? "text-gray-400 line-through" : "text-gray-900"}`}
+                          className={`font-semibold truncate ${isCompleted ? "text-gray-500 line-through" : "text-gray-900"}`}
                         >
                           {job.title}
                         </p>
@@ -861,7 +861,7 @@ export default function RoutesPage() {
                         )}
                         <PaymentBadge job={job} trackedSince={profile?.payments_tracked_since} />
                       </div>
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="text-sm text-gray-600 mt-0.5">
                         {job.client?.full_name} · {job.address}
                       </p>
                       {job.client?.phone && (
@@ -892,7 +892,7 @@ export default function RoutesPage() {
                     </div>
 
                     {/* Actions */}
-                    <div className="flex flex-wrap items-center justify-end gap-2 flex-shrink-0">
+                    <div className="flex flex-wrap items-center justify-end gap-2 flex-shrink-0 xl:ml-auto">
                       <Badge variant="outline" className="text-xs">
                         {job.latest_start_time
                           ? `${formatClock(job.scheduled_time)} to ${formatClock(job.latest_start_time)}`
@@ -1003,7 +1003,7 @@ export default function RoutesPage() {
                       )}
                     </div>
                   </div>
-                </motion.div>
+                </div>
               );
             })}
 
@@ -1090,6 +1090,7 @@ export default function RoutesPage() {
               )}
           </div>
         )}
+        </div>
       </div>
       <LogUsageSheet
         open={supplyUsageOpen}

@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Menu, MapPin, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
+import { MapPin, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { BottomNav } from "./bottom-nav";
 import { SidebarNav } from "./sidebar-nav";
 import { NewVersionBanner } from "./new-version-banner";
 import { createClient } from "@/lib/supabase/client";
@@ -60,7 +61,7 @@ export function DashboardShell({
     <div className="min-h-screen flex">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex flex-col border-r border-gray-200 bg-white
+        className={`sticky top-0 hidden h-screen shrink-0 md:flex flex-col border-r border-gray-200 bg-white
                     transition-all duration-200 ${
                       isSidebarOpen ? "w-64" : "w-20"
                     }`}
@@ -92,6 +93,7 @@ export function DashboardShell({
             variant="ghost"
             size="sm"
             onClick={toggleSidebar}
+            aria-label={isSidebarOpen ? "Collapse menu" : "Expand menu"}
             className="w-full justify-center"
           >
             {isSidebarOpen ? (
@@ -106,15 +108,11 @@ export function DashboardShell({
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="h-16 border-b border-gray-200 bg-white flex items-center justify-between px-4 md:px-6">
-          {/* Mobile menu trigger */}
+        <header className="sticky top-0 z-30 h-14 md:h-16 shrink-0 border-b border-gray-200 bg-white flex items-center justify-between px-4 md:px-6">
+          {/* On a phone the bottom bar's "More" opens this */}
           <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-            <SheetTrigger asChild className="md:hidden">
-              <Button variant="ghost" size="icon">
-                <Menu className="w-5 h-5" />
-              </Button>
-            </SheetTrigger>
             <SheetContent side="left" className="w-64 p-0">
+              <SheetTitle className="sr-only">Menu</SheetTitle>
               <div className="flex items-center gap-2 px-4 h-16 border-b border-gray-100">
                 <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
                   <MapPin className="w-4 h-4 text-white" />
@@ -127,9 +125,12 @@ export function DashboardShell({
             </SheetContent>
           </Sheet>
 
-          <div className="hidden md:block">
-            <p className="text-sm font-medium text-gray-900">
-              {profile.business_name}
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center shrink-0 md:hidden">
+              <MapPin className="w-3.5 h-3.5 text-white" />
+            </div>
+            <p className="truncate text-sm font-semibold text-gray-900">
+              {profile.business_name || "Routemaster"}
             </p>
           </div>
 
@@ -174,7 +175,7 @@ export function DashboardShell({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto bg-gray-50">
+        <main className="flex-1 bg-gray-50 pb-20 md:pb-0">
           <NewVersionBanner />
           {showPastDueBanner && (
             <div className="bg-red-600 text-white text-sm text-center py-2.5 px-4 flex items-center justify-center gap-3">
@@ -192,6 +193,7 @@ export function DashboardShell({
           )}
           {children}
         </main>
+        <BottomNav onMore={() => setMobileNavOpen(true)} />
       </div>
     </div>
   );

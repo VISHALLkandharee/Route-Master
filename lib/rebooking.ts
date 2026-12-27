@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, parseISO } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { firstName } from '@/lib/sms/link'
 import { activePets, joinNames, type Pet } from '@/lib/pets'
 
@@ -75,10 +75,13 @@ export function distanceKm(a: Point, b: Point): number {
 }
 
 /** What the user set, else the client's own rhythm after two past visits, else the service default. */
-export function cycleDaysFor(client: ClientForRebooking, stats: ClientVisitStats): number {
+export function cycleDaysFor(
+  client: Pick<ClientForRebooking, 'service_type' | 'repeat_weeks'>,
+  stats: Pick<ClientVisitStats, 'past_visits' | 'typical_gap_days'> | undefined,
+): number {
   if (client.repeat_weeks) return client.repeat_weeks * 7
-  const measured = stats.typical_gap_days
-  if (stats.past_visits >= 2 && measured && measured > 0) {
+  const measured = stats?.typical_gap_days
+  if (stats && stats.past_visits >= 2 && measured && measured > 0) {
     return Math.min(Math.max(measured, 7), 120)
   }
   return DEFAULT_CYCLE_DAYS[client.service_type] ?? DEFAULT_CYCLE_DAYS.other
@@ -91,6 +94,34 @@ export function lastVisitFor(
 ): string | null {
   const dates = [stats?.last_visit, client.last_visit_on].filter((date): date is string => !!date)
   return dates.sort().at(-1) ?? null
+}
+
+export type ClientStanding =
+  | { kind: 'booked'; date: string }
+  | { kind: 'due'; daysOverdue: number }
+  | { kind: 'later'; date: string }
+
+/** Where a client stands: booked, due again, or not due yet. Null when unknown. */
+export function standingFor(
+  client: Pick<ClientForRebooking, 'service_type' | 'repeat_weeks' | 'last_visit_on'>,
+  stats: ClientVisitStats | undefined,
+  today: string,
+): ClientStanding | null {
+  if (stats?.next_visit) return { kind: 'booked', date: stats.next_visit }
+  const lastVisit = lastVisitFor(client, stats)
+  if (!lastVisit) return null
+  const cycleDays = cycleDaysFor(client, stats)
+  const daysOverdue = differenceInCalendarDays(parseISO(today), parseISO(lastVisit)) - cycleDays
+  if (daysOverdue >= -DUE_SOON_DAYS) return { kind: 'due', daysOverdue }
+  return { kind: 'later', date: format(addDays(parseISO(lastVisit), cycleDays), 'yyyy-MM-dd') }
+}
+
+/** "Due in 2 days", "Due today", "8 days overdue" */
+export function dueLabel(daysOverdue: number): string {
+  if (daysOverdue === 0) return 'Due today'
+  const days = Math.abs(daysOverdue)
+  const count = `${days} day${days === 1 ? '' : 's'}`
+  return daysOverdue < 0 ? `Due in ${count}` : `${count} overdue`
 }
 
 /** Clients we can say nothing about: no visit, nothing booked, no saved date. */

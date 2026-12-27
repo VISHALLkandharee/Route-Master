@@ -186,11 +186,11 @@ export default function JobsPage() {
 
   return (
     <PageTransition>
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
           <div className="flex items-center gap-4">
-            <h1 className="text-2xl font-bold text-gray-900">Jobs</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900">Jobs</h1>
             <div className="flex rounded-lg border border-gray-200 p-0.5" role="group" aria-label="View">
               {(["day", "week"] as const).map((option) => (
                 <button
@@ -236,8 +236,8 @@ export default function JobsPage() {
         ) : (
         <>
         {/* Date Navigator */}
-        <div className="flex items-center justify-between bg-white border border-gray-100 rounded-xl p-3 mb-6">
-          <Button variant="ghost" size="icon" onClick={() => goToDay(-1)}>
+        <div className="mb-5 flex items-center justify-between rounded-xl border border-gray-200 bg-white p-3">
+          <Button variant="ghost" size="icon" aria-label="Previous day" onClick={() => goToDay(-1)}>
             <ChevronLeft className="w-4 h-4" />
           </Button>
 
@@ -257,7 +257,7 @@ export default function JobsPage() {
             <DateJump value={selectedDate} onChange={setSelectedDate} />
           </div>
 
-          <Button variant="ghost" size="icon" onClick={() => goToDay(1)}>
+          <Button variant="ghost" size="icon" aria-label="Next day" onClick={() => goToDay(1)}>
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
@@ -268,7 +268,7 @@ export default function JobsPage() {
             {[...Array(2)].map((_, i) => (
               <div
                 key={i}
-                className="bg-white border border-gray-100 rounded-xl p-4 flex items-center gap-4"
+                className="bg-white border border-gray-200 rounded-xl p-4 flex items-center gap-4"
               >
                 <Skeleton className="w-12 h-12 rounded-xl" />
                 <div className="flex-1 space-y-2">
@@ -282,7 +282,7 @@ export default function JobsPage() {
 
         {/* Empty State */}
         {!isLoading && jobs?.length === 0 && (
-          <div className="bg-white border border-gray-100 rounded-xl p-10 text-center">
+          <div className="bg-white border border-gray-200 rounded-xl p-10 text-center">
             <div className="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <Briefcase className="w-7 h-7 text-blue-600" />
             </div>
@@ -301,22 +301,24 @@ export default function JobsPage() {
 
         {/* Jobs List */}
         {!isLoading && jobs && jobs.length > 0 && (
-          <div className="space-y-3">
-            {jobs.map((job) => (
-              <div
+          <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
+            {jobs.map((job) => {
+              const isOver = job.status === "completed" || job.status === "cancelled";
+              return (
+              <li
                 key={job.id}
-                className="bg-white border border-gray-100 rounded-xl p-4 flex items-center gap-4 hover:border-gray-200 transition-colors"
+                className="flex items-start gap-3 p-4 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-gray-50 sm:gap-5"
               >
-                <div className="w-12 h-12 rounded-xl bg-blue-50 flex flex-col items-center justify-center flex-shrink-0">
-                  <Clock className="w-3.5 h-3.5 text-blue-600 mb-0.5" />
-                  <span className="text-[10px] font-semibold text-blue-700">
+                <div className="w-20 shrink-0 whitespace-nowrap tabular-nums">
+                  <p className={`font-semibold ${isOver ? "text-gray-500" : "text-gray-900"}`}>
                     {formatClock(job.scheduled_time)}
-                  </span>
+                  </p>
+                  <p className="text-xs text-gray-500">{job.estimated_duration} min</p>
                 </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <p className="font-semibold text-gray-900 truncate">
+                    <p className={`font-semibold truncate ${isOver ? "text-gray-600" : "text-gray-900"}`}>
                       {job.title}
                     </p>
                     <Badge
@@ -333,7 +335,7 @@ export default function JobsPage() {
                     )}
                     <PaymentBadge job={job} trackedSince={profile?.payments_tracked_since} />
                   </div>
-                  <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-600">
                     <Link href={`/dashboard/clients/${job.client_id}`} className="hover:underline">
                       {job.client?.full_name}
                     </Link>
@@ -348,7 +350,8 @@ export default function JobsPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="flex-shrink-0"
+                      className="-mr-2 flex-shrink-0"
+                      aria-label={`Options for ${job.title}`}
                     >
                       <MoreVertical className="w-4 h-4" />
                     </Button>
@@ -481,9 +484,10 @@ export default function JobsPage() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </div>
-            ))}
-          </div>
+              </li>
+              );
+            })}
+          </ul>
         )}
 
         </>

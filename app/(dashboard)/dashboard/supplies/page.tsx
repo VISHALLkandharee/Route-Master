@@ -109,11 +109,11 @@ export default function SuppliesPage() {
 
   return (
     <PageTransition>
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Supplies</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900">Supplies</h1>
             <p className="text-gray-500 text-sm mt-1">
               {supplies?.length ?? 0} items in inventory
             </p>
@@ -168,7 +168,7 @@ export default function SuppliesPage() {
             {[...Array(3)].map((_, i) => (
               <div
                 key={i}
-                className="bg-white border border-gray-100 rounded-xl p-4 flex items-center gap-4"
+                className="bg-white border border-gray-200 rounded-xl p-4 flex items-center gap-4"
               >
                 <Skeleton className="w-10 h-10 rounded-xl" />
                 <div className="flex-1 space-y-2">
@@ -182,7 +182,7 @@ export default function SuppliesPage() {
 
         {/* Empty state */}
         {!isLoading && supplies?.length === 0 && (
-          <div className="bg-white border border-gray-100 rounded-xl p-10 text-center">
+          <div className="bg-white border border-gray-200 rounded-xl p-10 text-center">
             <div className="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <Package className="w-7 h-7 text-blue-600" />
             </div>
@@ -204,7 +204,7 @@ export default function SuppliesPage() {
           supplies &&
           supplies.length > 0 &&
           filteredSupplies.length === 0 && (
-            <div className="bg-white border border-gray-100 rounded-xl p-10 text-center">
+            <div className="bg-white border border-gray-200 rounded-xl p-10 text-center">
               <p className="text-gray-500 text-sm">
                 No supplies match &ldquo;{search}&rdquo;
               </p>

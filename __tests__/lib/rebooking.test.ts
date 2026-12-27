@@ -2,8 +2,10 @@ import {
   clientsWithoutLastVisit,
   cycleDaysFor,
   distanceKm,
+  dueLabel,
   findRebookingSuggestions,
   rebookingMessage,
+  standingFor,
   type ClientForRebooking,
   type ClientVisitStats,
 } from '@/lib/rebooking'
@@ -181,5 +183,30 @@ describe('smsHref', () => {
 
   it('rejects numbers that are not phone numbers', () => {
     expect(smsHref('12', 'Hi')).toBeNull()
+  })
+})
+
+describe('standingFor', () => {
+  it('shows the next booking first', () => {
+    expect(standingFor(client('a'), stats('a', { next_visit: '2026-12-09' }), TODAY)).toEqual({ kind: 'booked', date: '2026-12-09' })
+  })
+  it('says how overdue a client is', () => {
+    const standing = standingFor(client('a'), stats('a', { last_visit: '2026-10-13' }), TODAY)
+    expect(standing).toEqual({ kind: 'due', daysOverdue: 8 })
+  })
+  it('gives the due date when it is still far off', () => {
+    expect(standingFor(client('a', { repeat_weeks: 4 }), stats('a', { last_visit: '2026-11-25' }), TODAY)).toEqual({ kind: 'later', date: '2026-12-23' })
+  })
+  it('uses the saved date for a client with no visits yet', () => {
+    expect(standingFor(client('a', { last_visit_on: '2026-10-21' }), undefined, TODAY)).toEqual({ kind: 'due', daysOverdue: 0 })
+  })
+  it('says nothing without a last visit', () => {
+    expect(standingFor(client('a'), stats('a', { last_visit: null }), TODAY)).toBeNull()
+  })
+})
+
+describe('dueLabel', () => {
+  it('reads as plain words', () => {
+    expect([dueLabel(-1), dueLabel(0), dueLabel(1), dueLabel(8)]).toEqual(['Due in 1 day', 'Due today', '1 day overdue', '8 days overdue'])
   })
 })

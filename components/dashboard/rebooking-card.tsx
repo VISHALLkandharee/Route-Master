@@ -9,18 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRebookingSuggestions } from "@/lib/queries/rebooking";
-import { rebookingMessage, type RebookingSuggestion } from "@/lib/rebooking";
+import { dueLabel, rebookingMessage } from "@/lib/rebooking";
 import { smsHref } from "@/lib/sms/link";
 import { formatDistance } from "@/lib/format";
 import { useProfile } from "@/lib/queries/profile";
 import { LastVisitDialog } from "@/components/dashboard/clients/last-visit-dialog";
 import { trackGoal } from "@/lib/analytics";
-
-function dueLabel(s: RebookingSuggestion) {
-  if (s.daysOverdue < 0) return `Due in ${-s.daysOverdue} day${s.daysOverdue === -1 ? "" : "s"}`;
-  if (s.daysOverdue === 0) return "Due today";
-  return `${s.daysOverdue} day${s.daysOverdue === 1 ? "" : "s"} overdue`;
-}
 
 /**
  * Clients who are due again and have nothing booked: the cheapest new
@@ -36,7 +30,7 @@ export function RebookingCard() {
   if (isError) return null;
 
   return (
-    <Card className="border-gray-100">
+    <Card>
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
@@ -84,7 +78,7 @@ export function RebookingCard() {
                       )}
                     </div>
                     <p className="text-xs text-gray-500">
-                      Last visit {format(parseISO(s.lastVisit), "MMM d")} · {dueLabel(s)}
+                      Last visit {format(parseISO(s.lastVisit), "MMM d")} · {dueLabel(s.daysOverdue)}
                     </p>
                   </div>
                   <div className="flex gap-2 shrink-0">

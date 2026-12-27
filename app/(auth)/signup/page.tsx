@@ -235,7 +235,7 @@ export default function SignupPage() {
           transition={{ delay: 0.35, duration: 0.4 }}
           className="text-gray-500 mt-1 text-sm"
         >
-          Start optimizing your routes today
+          Start your 14-day free trial
         </motion.p>
       </div>
 

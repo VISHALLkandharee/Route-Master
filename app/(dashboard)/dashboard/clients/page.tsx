@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   Search,
   Plus,
@@ -42,7 +42,11 @@ import Link from "next/link";
 import { PhoneLink } from "@/components/dashboard/phone-link";
 import { PetLine } from "@/components/dashboard/pet-list";
 import { activePets } from "@/lib/pets";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { ClientStanding } from "@/components/dashboard/clients/client-standing";
+import { usePastVisits } from "@/lib/queries/jobs";
+import { useClientVisitStats } from "@/lib/queries/rebooking";
+import { lastVisitFor, standingFor } from "@/lib/rebooking";
 import { PageTransition } from "@/components/dashboard/page-transition";
 
 const SERVICE_TYPE_LABELS: Record<string, string> = {
@@ -62,12 +66,29 @@ const SERVICE_TYPE_COLORS: Record<string, string> = {
 export default function ClientsPage() {
   const { data: clients, isLoading } = useClients();
   const deleteClient = useDeleteClient();
+  const { data: stats } = useClientVisitStats();
+  const { data: pastVisits } = usePastVisits();
+  const today = format(new Date(), "yyyy-MM-dd");
+  // Until the user says whether a past visit happened, we can't tell when
+  // that client is due.
+  const undecided = new Set(pastVisits?.map((visit) => visit.client_id));
+  // One kind of service needs no label on every row.
+  const showService = new Set(clients?.map((client) => client.service_type)).size > 1;
 
   const [search, setSearch] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
+  // "Add Client" on the dashboard opens the form right away.
+  const [formOpen, setFormOpen] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "true",
+  );
   const [editingClient, setEditingClient] = useState<Client | null>(null);
   const [deletingClient, setDeletingClient] = useState<Client | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("new") === "true") {
+      window.history.replaceState({}, "", "/dashboard/clients");
+    }
+  }, []);
 
   const filteredClients = useMemo(() => {
     if (!clients) return [];
@@ -103,13 +124,13 @@ export default function ClientsPage() {
 
   return (
     <PageTransition>
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Clients</h1>
-            <p className="text-gray-500 text-sm mt-1">
-              {clients?.length ?? 0} total clients
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900">Clients</h1>
+            <p className="text-gray-600 text-sm mt-0.5">
+              {clients?.length ?? 0} total client{clients?.length === 1 ? "" : "s"}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -125,7 +146,7 @@ export default function ClientsPage() {
         </div>
 
         {/* Search */}
-        <div className="relative mb-6">
+        <div className="relative mb-4 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <Input
             placeholder="Search by client, pet, phone, or address..."
@@ -141,7 +162,7 @@ export default function ClientsPage() {
             {[...Array(3)].map((_, i) => (
               <div
                 key={i}
-                className="bg-white border border-gray-100 rounded-xl p-4 flex items-center gap-4"
+                className="bg-white border border-gray-200 rounded-xl p-4 flex items-center gap-4"
               >
                 <Skeleton className="w-10 h-10 rounded-full" />
                 <div className="flex-1 space-y-2">
@@ -155,7 +176,7 @@ export default function ClientsPage() {
 
         {/* Empty State */}
         {!isLoading && clients?.length === 0 && (
-          <div className="bg-white border border-gray-100 rounded-xl p-10 text-center">
+          <div className="bg-white border border-gray-200 rounded-xl p-10 text-center">
             <div className="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
               <Users className="w-7 h-7 text-blue-600" />
             </div>
@@ -179,7 +200,7 @@ export default function ClientsPage() {
           clients &&
           clients.length > 0 &&
           filteredClients.length === 0 && (
-            <div className="bg-white border border-gray-100 rounded-xl p-10 text-center">
+            <div className="bg-white border border-gray-200 rounded-xl p-10 text-center">
               <p className="text-gray-500 text-sm">
                 No clients match &ldquo;{search}&rdquo;
               </p>
@@ -188,7 +209,7 @@ export default function ClientsPage() {
 
         {/* Client List */}
         {!isLoading && filteredClients.length > 0 && (
-          <div className="space-y-3">
+          <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white">
             {filteredClients.map((client) => {
               const initials = client.full_name
                 .split(" ")
@@ -196,17 +217,21 @@ export default function ClientsPage() {
                 .slice(0, 2)
                 .join("")
                 .toUpperCase();
+              const row = stats?.get(client.id);
+              const lastVisit = lastVisitFor(client, row);
+              const standing = !stats || undecided.has(client.id) ? null : standingFor(client, row, today);
 
               return (
-                <div
+                <li
                   key={client.id}
-                  className="bg-white border border-gray-100 rounded-xl p-4 flex items-center gap-4 hover:border-gray-200 transition-colors"
+                  className="relative flex items-start gap-3 p-4 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-gray-50 sm:gap-4"
                 >
-                  <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-semibold text-sm flex-shrink-0">
+                  <div aria-hidden="true" className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-semibold text-sm flex-shrink-0">
                     {initials}
                   </div>
 
-                  <div className="flex-1 min-w-0">
+                  <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-6 gap-y-2 lg:grid-cols-[1fr_11rem]">
+                    <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link
                         href={`/dashboard/clients/${client.id}`}
@@ -214,21 +239,32 @@ export default function ClientsPage() {
                       >
                         {client.full_name}
                       </Link>
-                      <Badge
-                        variant="outline"
-                        className={SERVICE_TYPE_COLORS[client.service_type]}
-                      >
-                        {SERVICE_TYPE_LABELS[client.service_type]}
-                      </Badge>
+                      {showService && (
+                        <Badge
+                          variant="outline"
+                          className={SERVICE_TYPE_COLORS[client.service_type]}
+                        >
+                          {SERVICE_TYPE_LABELS[client.service_type]}
+                        </Badge>
+                      )}
                     </div>
-                    <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-600">
                       <PhoneLink phone={client.phone} />
-                      <span className="flex items-center gap-1 truncate">
+                      <span className="flex min-w-0 items-center gap-1">
                         <MapPin className="w-3 h-3 flex-shrink-0" />
                         <span className="truncate">{client.address}</span>
                       </span>
                     </div>
-                    <PetLine pets={activePets(client.pets)} date={format(new Date(), "yyyy-MM-dd")} />
+                    <PetLine pets={activePets(client.pets)} date={today} />
+                    </div>
+                    {stats && (
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 lg:flex-col lg:items-end">
+                        <ClientStanding standing={standing} />
+                        <span className="text-sm text-gray-600">
+                          {lastVisit ? `Last visit ${format(parseISO(lastVisit), "MMM d")}` : "No visit yet"}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <DropdownMenu>
@@ -236,7 +272,8 @@ export default function ClientsPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="flex-shrink-0"
+                        className="-mr-2 flex-shrink-0"
+                        aria-label={`Options for ${client.full_name}`}
                       >
                         <MoreVertical className="w-4 h-4" />
                       </Button>
@@ -255,10 +292,10 @@ export default function ClientsPage() {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
 
         <ClientFormSheet
