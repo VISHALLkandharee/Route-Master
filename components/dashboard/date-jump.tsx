@@ -6,7 +6,7 @@ export function DateJump({ value, onChange }: { value: string; onChange: (date: 
     <Input
       type="date"
       aria-label="Go to date"
-      className="mx-auto mt-1 h-8 w-40 text-center"
+      className="mx-auto mt-1 h-9 w-40 text-center md:h-8"
       value={value}
       // Clearing the field gives "": stay on the current day.
       onChange={(event) => event.target.value && onChange(event.target.value)}

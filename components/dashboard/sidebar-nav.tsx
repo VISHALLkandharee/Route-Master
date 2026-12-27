@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+export const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/clients", label: "Clients", icon: Users },
   { href: "/dashboard/jobs", label: "Jobs", icon: Briefcase },
@@ -20,6 +20,10 @@ const NAV_ITEMS = [
   { href: "/dashboard/supplies", label: "Supplies", icon: Package },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
+
+export function isActivePath(href: string, pathname: string) {
+  return href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+}
 
 interface SidebarNavProps {
   collapsed?: boolean;
@@ -32,10 +36,7 @@ export function SidebarNav({ collapsed, onNavigate }: SidebarNavProps) {
   return (
     <nav className="flex flex-col gap-1 px-3">
       {NAV_ITEMS.map((item) => {
-        const isActive =
-          item.href === "/dashboard"
-            ? pathname === "/dashboard"
-            : pathname.startsWith(item.href);
+        const isActive = isActivePath(item.href, pathname);
 
         const Icon = item.icon;
 

@@ -390,7 +390,7 @@ function SettingsPageContent() {
           initial="hidden"
           animate="visible"
         >
-          <Card className="border-gray-100">
+          <Card>
             <CardContent className="p-6">
               <SectionHeading
                 icon={<User className="w-4 h-4" />}
@@ -468,7 +468,7 @@ function SettingsPageContent() {
           initial="hidden"
           animate="visible"
         >
-          <Card className="border-gray-100">
+          <Card>
             <CardContent className="p-6">
               <SectionHeading
                 icon={<Briefcase className="w-4 h-4" />}
@@ -639,7 +639,7 @@ function SettingsPageContent() {
           initial="hidden"
           animate="visible"
         >
-          <Card className="border-gray-100">
+          <Card>
             <CardContent className="p-6">
               <SectionHeading
                 icon={<Wallet className="w-4 h-4" />}
@@ -666,7 +666,7 @@ function SettingsPageContent() {
           initial="hidden"
           animate="visible"
         >
-          <Card className="border-gray-100">
+          <Card>
             <CardContent className="p-6">
               <SectionHeading
                 icon={<Bell className="w-4 h-4" />}
@@ -722,7 +722,7 @@ function SettingsPageContent() {
           className="space-y-4"
         >
           {/* Sign out */}
-          <Card className="border-gray-100">
+          <Card>
             <CardContent className="p-6">
               <div className="flex items-center justify-between gap-4">
                 <div>
@@ -740,7 +740,7 @@ function SettingsPageContent() {
           </Card>
 
           {/* Subscription */}
-          <Card className="border-gray-100">
+          <Card>
             <CardContent className="p-6">
               <SectionHeading
                 icon={<ShieldAlert className="w-4 h-4" />}

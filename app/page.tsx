@@ -2,7 +2,7 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
-import { motion, useInView } from "framer-motion";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import {
   MapPin,
   MessageSquare,
@@ -31,15 +31,22 @@ function FadeUp({
   className?: string;
 }) {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: "-80px" });
+  // Start the fade a little before the section scrolls into view, so a
+  // visitor (or a jump to #pricing) never lands on an empty section.
+  const inView = useInView(ref, { once: true, margin: "0px 0px 200px 0px" });
+  const reduceMotion = useReducedMotion();
+
+  if (reduceMotion) {
+    return <div className={className}>{children}</div>;
+  }
 
   return (
     <motion.div
       ref={ref}
-      initial={{ opacity: 0, y: 32 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
       transition={{
-        duration: 0.6,
+        duration: 0.4,
         delay,
         ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
       }}
@@ -55,28 +62,24 @@ function FadeUp({
 const FEATURES = [
   {
     icon: RefreshCw,
-    color: "bg-purple-100 text-purple-700",
     title: "Know who's due for their next groom",
     description:
       "Routemaster learns each client's rhythm and shows who's due again with nothing booked. Tap once to text them from your own phone and fill your calendar with people who already love your work.",
   },
   {
     icon: CalendarClock,
-    color: "bg-blue-100 text-blue-700",
     title: "Repeat appointments on autopilot",
     description:
       "Set a client to every 4, 6 or 8 weeks once. Their visits appear on your schedule automatically, so you never re-enter the same appointment again.",
   },
   {
     icon: Navigation,
-    color: "bg-green-100 text-green-700",
     title: "The shortest drive, gaps filled",
     description:
       "Optimize the day's driving order around appointment windows. Got a cancellation? See which due clients are close to today's route and offer them the slot.",
   },
   {
     icon: MessageSquare,
-    color: "bg-amber-100 text-amber-700",
     title: "Arrival texts and reviews",
     description:
       "Review arrival-time texts for the whole day, then send each one from your own number. After a visit, ask for a Google review in one tap.",
@@ -85,19 +88,19 @@ const FEATURES = [
 
 const STEPS = [
   {
-    number: "01",
+    number: "1",
     title: "Bring your client list",
     description:
       "Import your clients from a spreadsheet, or add them as you go.",
   },
   {
-    number: "02",
+    number: "2",
     title: "Set repeat schedules",
     description:
       "Tell Routemaster how often each client books. Upcoming visits fill in for you.",
   },
   {
-    number: "03",
+    number: "3",
     title: "Drive, finish, rebook",
     description:
       "Follow the optimized route, mark visits done, and rebook clients who are due, all from your phone.",
@@ -164,6 +167,8 @@ export default function LandingPage() {
           {/* Mobile menu button */}
           <button
             className="md:hidden p-2"
+            aria-label="Menu"
+            aria-expanded={mobileMenuOpen}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? (
@@ -280,53 +285,37 @@ export default function LandingPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.5 }}
-            className="mt-4 text-sm text-gray-400"
+            className="mt-4 text-sm text-gray-600"
           >
             14-day free trial · No credit card required
           </motion.p>
         </div>
 
-        {/* Hero stat cards */}
-        <div className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
+        {/* The three jobs of the app, joined like stops on a route */}
+        <ol className="mx-auto mt-16 max-w-3xl sm:grid sm:grid-cols-3 sm:gap-6">
           {[
-            {
-              label: "clients flagged when they're due",
-              value: "Rebook",
-              icon: RefreshCw,
-              color: "text-purple-600 bg-purple-50",
-            },
-            {
-              label: "appointments fill in automatically",
-              value: "Repeat",
-              icon: Clock,
-              color: "text-blue-600 bg-blue-50",
-            },
-            {
-              label: "the shortest drive between stops",
-              value: "Route",
-              icon: Navigation,
-              color: "text-green-600 bg-green-50",
-            },
-          ].map((stat, i) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 + i * 0.1, duration: 0.5 }}
-              className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm flex items-center gap-4"
+            { label: "Clients flagged when they're due", value: "Rebook", icon: RefreshCw },
+            { label: "Appointments fill in automatically", value: "Repeat", icon: Clock },
+            { label: "The shortest drive between stops", value: "Route", icon: Navigation },
+          ].map((stop) => (
+            <li
+              key={stop.value}
+              className="group relative flex items-center gap-4 pb-8 last:pb-0 sm:flex-col sm:gap-3 sm:pb-0 sm:text-center"
             >
-              <div
-                className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${stat.color}`}
-              >
-                <stat.icon className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
-                <p className="text-xs text-gray-500">{stat.label}</p>
-              </div>
-            </motion.div>
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0 left-[23px] top-12 w-0.5 bg-blue-200 group-last:hidden sm:bottom-auto sm:left-1/2 sm:top-6 sm:h-0.5 sm:w-[calc(100%+1.5rem)]"
+              />
+              <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[3px] border-blue-600 bg-white text-blue-700">
+                <stop.icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="block text-xl font-bold text-gray-900">{stop.value}</span>
+                <span className="block text-sm text-gray-600">{stop.label}</span>
+              </span>
+            </li>
           ))}
-        </div>
+        </ol>
       </section>
 
       {/* ── Problem ── */}
@@ -345,7 +334,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl mx-auto">
             {PROBLEMS.map((problem, i) => (
               <FadeUp key={i} delay={i * 0.08}>
-                <div className="bg-white border border-gray-100 rounded-xl p-4 flex items-start gap-3">
+                <div className="bg-white border border-gray-200 rounded-xl p-4 flex items-start gap-3">
                   <div className="w-6 h-6 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                     <X className="w-3 h-3 text-red-500" />
                   </div>
@@ -379,9 +368,9 @@ export default function LandingPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {FEATURES.map((feature, i) => (
             <FadeUp key={feature.title} delay={i * 0.1}>
-              <div className="bg-white border border-gray-100 rounded-2xl p-6 h-full hover:shadow-md transition-shadow">
+              <div className="bg-white border border-gray-200 rounded-2xl p-6 h-full">
                 <div
-                  className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${feature.color}`}
+                  className="w-12 h-12 rounded-xl flex items-center justify-center mb-4 bg-blue-50 text-blue-700"
                 >
                   <feature.icon className="w-6 h-6" />
                 </div>
@@ -412,12 +401,12 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-4xl mx-auto">
             {STEPS.map((step, i) => (
               <FadeUp key={step.number} delay={i * 0.12}>
-                <div className="text-center">
-                  <div className="w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center font-bold text-lg mx-auto mb-4">
+                <div className="relative text-center">
+                  <div className="relative z-10 w-14 h-14 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg mx-auto mb-4">
                     {step.number}
                   </div>
                   {i < STEPS.length - 1 && (
-                    <div className="hidden md:block absolute top-7 left-full w-full h-0.5 bg-blue-100" />
+                    <div className="hidden md:block absolute top-7 left-1/2 w-[calc(100%+2rem)] h-0.5 bg-blue-200" />
                   )}
                   <h3 className="font-semibold text-gray-900 mb-2">
                     {step.title}
@@ -526,7 +515,7 @@ export default function LandingPage() {
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </Link>
-            <p className="text-xs text-gray-400 mt-3">
+            <p className="text-xs text-gray-600 mt-3">
               No credit card required for trial
             </p>
           </div>
@@ -553,7 +542,7 @@ export default function LandingPage() {
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </Link>
-            <p className="text-blue-200 text-sm mt-4">
+            <p className="text-blue-100 text-sm mt-4">
               14 days free · No credit card · Cancel anytime
             </p>
           </FadeUp>
@@ -577,7 +566,7 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-8 text-sm">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-8 text-sm">
               <div>
                 <p className="font-semibold text-white mb-3">Product</p>
                 <div className="space-y-2">
@@ -617,22 +606,22 @@ export default function LandingPage() {
                     Sign in
                   </Link>
                 </div>
-                <div>
-                  <p className="font-semibold text-white mb-3">Legal</p>
-                  <div className="space-y-2">
-                    <Link
-                      href="/terms"
-                      className="block hover:text-white transition-colors"
-                    >
-                      Terms of Service
-                    </Link>
-                    <Link
-                      href="/privacy"
-                      className="block hover:text-white transition-colors"
-                    >
-                      Privacy Policy
-                    </Link>
-                  </div>
+              </div>
+              <div>
+                <p className="font-semibold text-white mb-3">Legal</p>
+                <div className="space-y-2">
+                  <Link
+                    href="/terms"
+                    className="block hover:text-white transition-colors"
+                  >
+                    Terms of Service
+                  </Link>
+                  <Link
+                    href="/privacy"
+                    className="block hover:text-white transition-colors"
+                  >
+                    Privacy Policy
+                  </Link>
                 </div>
               </div>
             </div>

@@ -4,6 +4,9 @@ import { format } from 'date-fns'
 
 export const dashboardQueryKey = ['dashboard'] as const
 
+/** Stops listed on the dashboard; the rest are one tap away in Routes. */
+const UPCOMING_LIMIT = 6
+
 export interface UpcomingJob {
   id: string
   title: string
@@ -22,6 +25,8 @@ export interface DashboardStats {
   }
   jobsToday: number
   todayRouteStatus: string | null
+  /** False only until the first job is added. */
+  hasJobs: boolean
   completedToday: number
   activeClients: number
   lowStockCount: number
@@ -62,6 +67,7 @@ export function useDashboardStats() {
         supplyCostResult,
         upcomingResult,
         routeResult,
+        anyJobResult,
       ] = await Promise.all([
         supabase
           .from('users')
@@ -72,6 +78,7 @@ export function useDashboardStats() {
           .from('jobs')
           .select('id', { count: 'exact', head: true })
           .eq('scheduled_date', today)
+          .neq('status', 'cancelled')
           .is('deleted_at', null),
 
         supabase
@@ -114,13 +121,15 @@ export function useDashboardStats() {
           .is('deleted_at', null)
           .order('order_index', { ascending: true })
           .order('scheduled_time', { ascending: true })
-          .limit(3),
+          .limit(UPCOMING_LIMIT),
 
         supabase
           .from('routes')
           .select('status')
           .eq('scheduled_date', today)
           .maybeSingle(),
+
+        supabase.from('jobs').select('id').is('deleted_at', null).limit(1),
       ])
 
       const revenueToday = (revenueResult.data ?? []).reduce(
@@ -156,6 +165,8 @@ export function useDashboardStats() {
         profile: profileResult.data,
         jobsToday: jobsTodayResult.count ?? 0,
         todayRouteStatus: routeResult.data?.status ?? null,
+        // When this can't be read, don't greet an existing user as a new one.
+        hasJobs: !anyJobResult.data || anyJobResult.data.length > 0,
         completedToday: completedTodayResult.count ?? 0,
         activeClients: clientsResult.count ?? 0,
         lowStockCount: lowStockResult.count ?? 0,

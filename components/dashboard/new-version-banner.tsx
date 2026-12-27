@@ -30,7 +30,7 @@ export function NewVersionBanner() {
   return (
     <div
       role="status"
-      className="sticky top-0 z-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-950"
+      className="sticky top-14 z-20 md:top-16 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-blue-200 bg-blue-50 px-4 py-2.5 text-sm text-blue-950"
     >
       <span>A new version of Routemaster is ready. Save what you&apos;re typing first, then refresh.</span>
       <Button size="sm" onClick={() => window.location.reload()}>

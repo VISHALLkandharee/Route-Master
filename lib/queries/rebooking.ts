@@ -78,3 +78,18 @@ export function useRebookingSuggestions() {
     },
   })
 }
+
+/** Each client's last and next visit, by client id. */
+export function useClientVisitStats() {
+  const supabase = createClient()
+  const today = format(new Date(), 'yyyy-MM-dd')
+
+  return useQuery({
+    queryKey: [...rebookingQueryKey, 'stats', today],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('client_visit_stats', { p_today: today })
+      if (error) throw error
+      return new Map(((data ?? []) as ClientVisitStats[]).map((row) => [row.client_id, row]))
+    },
+  })
+}

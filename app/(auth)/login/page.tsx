@@ -172,7 +172,7 @@ export default function LoginPage() {
           transition={{ delay: 0.35, duration: 0.4 }}
           className="text-gray-500 mt-1 text-sm"
         >
-          Sign in to manage your routes
+          Sign in to see who&apos;s due and plan your day
         </motion.p>
       </div>
 
