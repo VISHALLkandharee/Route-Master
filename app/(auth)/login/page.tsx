@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -67,6 +67,13 @@ export default function LoginPage() {
     setShake(true);
     setTimeout(() => setShake(false), 400);
   };
+
+  // A Google sign-in or email link that failed comes back here.
+  const signInFailed = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).has("error"),
+    () => false,
+  );
 
   // ─── Submit ─────────────────────────────────────────────────
 
@@ -176,6 +183,11 @@ export default function LoginPage() {
       >
         <Card className="border-gray-100 shadow-sm">
           <CardContent className="p-6">
+            {signInFailed && (
+              <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                That sign-in didn&apos;t finish, or the link has expired. Please try again below.
+              </p>
+            )}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               {/* Email */}
               <div className="space-y-1.5">

@@ -9,6 +9,15 @@ export interface MessageContext {
   latestStartTime?: string | null
   estimatedArrivalTime?: string | null
   estimatedArrivalIsLate?: boolean
+  /** Off when the groomer texts from their own phone: replies reach a person there. */
+  includeOptOut?: boolean
+}
+
+/** "Full groom — Sarah Jones" as "Full groom": Sarah knows her own name. */
+function serviceName(title: string, clientName: string) {
+  const suffix = ` — ${clientName.trim()}`
+  const trimmed = title.trim()
+  return trimmed.endsWith(suffix) ? trimmed.slice(0, -suffix.length).trim() : trimmed
 }
 
 function formatTime(value: string) {
@@ -22,39 +31,38 @@ function formatTime(value: string) {
   return minute === '00' ? `${displayHour} ${period}` : `${displayHour}:${minute} ${period}`
 }
 
-function truncateWithOptOut(message: string) {
-  if (message.length <= MAX_SMS_CHARACTERS) return message
+function fitToLimit(text: string, suffix: string) {
+  if (text.length + suffix.length <= MAX_SMS_CHARACTERS) return `${text}${suffix}`
 
-  const prefixLimit = MAX_SMS_CHARACTERS - OPT_OUT_SUFFIX.length
-  const prefix = message.slice(0, -OPT_OUT_SUFFIX.length).trimEnd()
+  const prefixLimit = MAX_SMS_CHARACTERS - suffix.length
+  const prefix = text.trimEnd()
   let compactPrefix = ''
   for (const character of Array.from(prefix)) {
     if ((compactPrefix + character + '…').length > prefixLimit) break
     compactPrefix += character
   }
   compactPrefix = `${compactPrefix.trimEnd()}…`
-  return `${compactPrefix}${OPT_OUT_SUFFIX}`
+  return `${compactPrefix}${suffix}`
 }
 
 /** Build a deterministic SMS without relying on an AI provider or paid API key. */
 export async function generateSMSMessage(context: MessageContext): Promise<string> {
   const clientName = context.clientName.trim().split(/\s+/)[0] || 'there'
   const businessName = context.businessName.trim() || 'Your service provider'
-  const service = context.jobTitle.trim() || 'your service'
+  const service = serviceName(context.jobTitle, context.clientName) || 'your service'
+  const suffix = context.includeOptOut === false ? '' : OPT_OUT_SUFFIX
   const start = formatTime(context.scheduledTime)
   const estimatedArrival = context.estimatedArrivalTime?.trim()
   if (estimatedArrival) {
     const delay = context.estimatedArrivalIsLate
       ? ` is running late for ${service} and now expects to arrive around ${estimatedArrival}.`
       : ` expects to arrive for ${service} around ${estimatedArrival}.`
-    return truncateWithOptOut(`Hi ${clientName}, ${businessName}${delay}${OPT_OUT_SUFFIX}`)
+    return fitToLimit(`Hi ${clientName}, ${businessName}${delay}`, suffix)
   }
 
   const arrival = context.latestStartTime
     ? `between ${start} and ${formatTime(context.latestStartTime)}`
     : `at ${start}`
 
-  return truncateWithOptOut(
-    `Hi ${clientName}, ${businessName} expects to arrive for ${service} ${arrival}.${OPT_OUT_SUFFIX}`,
-  )
+  return fitToLimit(`Hi ${clientName}, ${businessName} expects to arrive for ${service} ${arrival}.`, suffix)
 }

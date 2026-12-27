@@ -91,7 +91,14 @@ async function savePets(
   if (error) throw error
 }
 
-async function geocodeClientAddress(address: string): Promise<{ latitude: number | null; longitude: number | null }> {
+interface GeocodeResult {
+  latitude: number | null
+  longitude: number | null
+  /** The lookup itself failed, so nothing is known about the address. */
+  failed: boolean
+}
+
+async function geocodeClientAddress(address: string): Promise<GeocodeResult> {
   try {
     const response = await fetch('/api/geocode', {
       method: 'POST',
@@ -99,14 +106,17 @@ async function geocodeClientAddress(address: string): Promise<{ latitude: number
       body: JSON.stringify({ address }),
     })
     const data = await response.json()
-    return { latitude: data.latitude ?? null, longitude: data.longitude ?? null }
+    return { latitude: data.latitude ?? null, longitude: data.longitude ?? null, failed: !response.ok }
   } catch {
-    return { latitude: null, longitude: null }
+    return { latitude: null, longitude: null, failed: true }
   }
 }
 
 const ADDRESS_NOT_FOUND =
   "Saved, but the map couldn't find this address. Check it for typos. Until then, Navigate uses the address as typed."
+
+const ADDRESS_NOT_CHECKED =
+  "Saved. The map isn't answering right now, so this address isn't checked yet. Planning a route will look it up again."
 
 /** A client's address and visits are shown on every one of these screens. */
 function refreshClientData(queryClient: QueryClient) {
@@ -202,7 +212,7 @@ export function useCreateClient() {
       }
 
       // Geocode in background — fire and forget
-      geocodeClientAddress(input.address).then(({ latitude, longitude }) => {
+      geocodeClientAddress(input.address).then(({ latitude, longitude, failed }) => {
         if (latitude && longitude) {
           supabase
             .from('clients')
@@ -212,7 +222,7 @@ export function useCreateClient() {
               queryClient.invalidateQueries({ queryKey: clientsQueryKey })
             })
         } else {
-          toast.warning(ADDRESS_NOT_FOUND, { duration: 10000 })
+          toast.warning(failed ? ADDRESS_NOT_CHECKED : ADDRESS_NOT_FOUND, { duration: 10000 })
         }
       })
 
@@ -416,9 +426,9 @@ export function useUpdateClient() {
 
         // Find the new position in the background.
         geocodeClientAddress(input.address)
-          .then(async ({ latitude, longitude }) => {
+          .then(async ({ latitude, longitude, failed }) => {
             if (!latitude || !longitude) {
-              toast.warning(ADDRESS_NOT_FOUND, { duration: 10000 })
+              toast.warning(failed ? ADDRESS_NOT_CHECKED : ADDRESS_NOT_FOUND, { duration: 10000 })
               return
             }
             // Skip if the address was edited again while this lookup ran.

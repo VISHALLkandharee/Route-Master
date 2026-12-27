@@ -9,8 +9,11 @@ export const REPEAT_OPTIONS = [
   { value: 2, label: 'Every 2 weeks' },
   { value: 3, label: 'Every 3 weeks' },
   { value: 4, label: 'Every 4 weeks' },
+  { value: 5, label: 'Every 5 weeks' },
   { value: 6, label: 'Every 6 weeks' },
+  { value: 7, label: 'Every 7 weeks' },
   { value: 8, label: 'Every 8 weeks' },
+  { value: 10, label: 'Every 10 weeks' },
   { value: 12, label: 'Every 12 weeks' },
 ] as const
 

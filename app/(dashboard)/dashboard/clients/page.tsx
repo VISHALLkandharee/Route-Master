@@ -7,7 +7,6 @@ import {
   MoreVertical,
   Pencil,
   Trash2,
-  Phone,
   MapPin,
   Users,
   FileSpreadsheet,
@@ -39,6 +38,8 @@ import {
 } from "@/lib/queries/clients";
 import { ClientFormSheet } from "@/components/dashboard/clients/client-form-sheet";
 import { ClientImportDialog } from "@/components/dashboard/clients/client-import-dialog";
+import Link from "next/link";
+import { PhoneLink } from "@/components/dashboard/phone-link";
 import { PetLine } from "@/components/dashboard/pet-list";
 import { activePets } from "@/lib/pets";
 import { format } from "date-fns";
@@ -207,9 +208,12 @@ export default function ClientsPage() {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-semibold text-gray-900 truncate">
+                      <Link
+                        href={`/dashboard/clients/${client.id}`}
+                        className="font-semibold text-gray-900 truncate hover:underline"
+                      >
                         {client.full_name}
-                      </p>
+                      </Link>
                       <Badge
                         variant="outline"
                         className={SERVICE_TYPE_COLORS[client.service_type]}
@@ -218,10 +222,7 @@ export default function ClientsPage() {
                       </Badge>
                     </div>
                     <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
-                      <span className="flex items-center gap-1">
-                        <Phone className="w-3 h-3" />
-                        {client.phone}
-                      </span>
+                      <PhoneLink phone={client.phone} />
                       <span className="flex items-center gap-1 truncate">
                         <MapPin className="w-3 h-3 flex-shrink-0" />
                         <span className="truncate">{client.address}</span>

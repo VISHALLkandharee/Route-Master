@@ -6,11 +6,17 @@
  * "sms:<number>?&body=" is the form that both iOS and Android accept.
  */
 export function smsHref(phone: string, body: string): string | null {
+  const number = parsePhoneDigits(phone)
+  if (!number) return null
+  return body ? `sms:${number}?&body=${encodeURIComponent(body)}` : `sms:${number}`
+}
+
+/** Digits a phone can dial, keeping an international "+". Null when it isn't a number. */
+export function parsePhoneDigits(phone: string): string | null {
   const trimmed = phone.trim()
   const digits = trimmed.replace(/\D/g, '')
   if (digits.length < 7 || digits.length > 15) return null
-  const number = trimmed.startsWith('+') ? `+${digits}` : digits
-  return `sms:${number}?&body=${encodeURIComponent(body)}`
+  return trimmed.startsWith('+') ? `+${digits}` : digits
 }
 
 export function firstName(fullName: string): string {

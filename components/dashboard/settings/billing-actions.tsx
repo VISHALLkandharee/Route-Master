@@ -83,7 +83,7 @@ export function BillingActions({ status }: { status: string | undefined }) {
             Active Subscription
           </p>
           <p className="text-xs text-green-600 mt-0.5">
-            Your plan renews automatically
+            See your next payment, change your card or cancel in Manage Subscription
           </p>
         </div>
         <Button

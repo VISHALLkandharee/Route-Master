@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { geocodeAddress } from '@/lib/ors/geocode'
+import { geocodeAddress, MapServiceError } from '@/lib/ors/geocode'
 import { planDay } from '@/lib/ors/plan-day'
 import { getDirections } from '@/lib/ors/directions'
 import { rateLimit } from '@/lib/rate-limit'
@@ -598,7 +598,7 @@ export async function POST(request: NextRequest) {
         console.error('Optimize stream error:', error)
         send({
           step: 'error',
-          message: 'Something went wrong. Please try again.',
+          message: error instanceof MapServiceError ? error.message : 'Something went wrong. Please try again.',
         })
         controller.close()
       }

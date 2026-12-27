@@ -11,7 +11,7 @@ import type { TimedVisit } from '@/lib/visit-overlap'
 
 export const jobsQueryKey = (date: string) => ['jobs', date] as const
 
-const JOB_SELECT = `*, client:clients(id, full_name, phone, notes, pets(${PET_COLUMNS}))`
+const JOB_SELECT = `*, client:clients(id, full_name, phone, notes, pets(${PET_COLUMNS})), series:job_series(interval_weeks, active)`
 
 /** Save the repeat rule, then create its visits up to the rolling horizon. */
 async function createRepeatingJob(
@@ -84,6 +84,8 @@ export interface Job {
   completed_at: string | null
   visit_started_at: string | null
   series_id: string | null
+  /** The repeat rule this visit comes from. */
+  series: { interval_weeks: number; active: boolean } | null
   /** Which of the client's pets this visit is for. Null: all of them. */
   pet_ids: string[] | null
   paid_at: string | null
@@ -142,8 +144,70 @@ export function useJobsByDate(date: string | null) {
 
 export interface BookedVisit extends TimedVisit {
   id: string
+  series_id: string | null
   status: Job['status']
   client: { full_name: string } | null
+}
+
+export interface WeekVisit {
+  id: string
+  title: string
+  status: Job['status']
+  scheduled_date: string
+  scheduled_time: string
+  client: { full_name: string } | null
+}
+
+/** Every visit from one day through another, for the week view. */
+export function useWeekVisits(from: string, to: string) {
+  const supabase = createClient()
+
+  return useQuery({
+    queryKey: ['jobs', 'range', from, to],
+    queryFn: async (): Promise<WeekVisit[]> => {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select('id, title, status, scheduled_date, scheduled_time, client:clients(full_name)')
+        .gte('scheduled_date', from)
+        .lte('scheduled_date', to)
+        .is('deleted_at', null)
+        .order('scheduled_date')
+        .order('scheduled_time')
+      if (error) throw error
+      return data as unknown as WeekVisit[]
+    },
+  })
+}
+
+/** Newest visits shown on a client's page. */
+export const CLIENT_VISIT_LIMIT = 100
+
+export type ClientVisit = Pick<
+  Job,
+  | 'id' | 'title' | 'status' | 'scheduled_date' | 'scheduled_time' | 'price' | 'notes' | 'pet_ids'
+  | 'paid_at' | 'completed_at' | 'payment_method' | 'payment_requested_at'
+>
+
+export function useClientVisits(clientId: string) {
+  const supabase = createClient()
+
+  return useQuery({
+    queryKey: ['jobs', 'client', clientId],
+    queryFn: async (): Promise<ClientVisit[]> => {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select(
+          'id, title, status, scheduled_date, scheduled_time, price, notes, pet_ids, paid_at, completed_at, payment_method, payment_requested_at',
+        )
+        .eq('client_id', clientId)
+        .is('deleted_at', null)
+        .order('scheduled_date', { ascending: false })
+        .order('scheduled_time', { ascending: false })
+        .limit(CLIENT_VISIT_LIMIT)
+      if (error) throw error
+      return data as unknown as ClientVisit[]
+    },
+  })
 }
 
 /** Visits already booked on these days, to warn about a double booking. */
@@ -158,7 +222,7 @@ export function useBookedVisits(dates: string[], enabled: boolean) {
     queryFn: async (): Promise<BookedVisit[]> => {
       const { data, error } = await supabase
         .from('jobs')
-        .select('id, status, scheduled_date, scheduled_time, latest_start_time, estimated_duration, client:clients(full_name)')
+        .select('id, series_id, status, scheduled_date, scheduled_time, latest_start_time, estimated_duration, client:clients(full_name)')
         .in('scheduled_date', dates)
         .in('status', ['pending', 'in_progress'])
         .is('deleted_at', null)
@@ -228,7 +292,7 @@ export function useCreateJob() {
         toast.success(`Repeating job added: ${describeRepeat(input.repeat_weeks).toLowerCase()}`)
         return
       }
-      queryClient.invalidateQueries({ queryKey: jobsQueryKey(data.scheduled_date) })
+      queryClient.invalidateQueries({ queryKey: ['jobs'] })
       queryClient.invalidateQueries({ queryKey: ['rebooking'] })
       toast.success('Job added successfully')
     },
@@ -291,6 +355,10 @@ export function useUpdateJob() {
 
       if (error) {
         console.error('Error updating job:', error)
+        // One visit per date is allowed in a repeating series.
+        if (error.code === '23505') {
+          throw new Error('This repeating visit already has one on that date. Pick another date.')
+        }
         throw error
       }
       return data
@@ -304,6 +372,75 @@ export function useUpdateJob() {
     onError: (err: Error) => {
       console.error('Update job error:', err)
       toast.error(err.message || 'Failed to update job')
+    },
+  })
+}
+
+// ─── Update this and all later visits of a repeat ─────────────
+
+export function useUpdateSeries() {
+  const supabase = createClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ job, input }: { job: Job; input: JobInput }) => {
+      const seriesId = job.series_id
+      if (!seriesId) throw new Error('This visit does not repeat.')
+      const userId = await getSignedInUserId(supabase)
+      if (!userId) throw new Error('Your session expired. Please log in again.')
+
+      const samePattern =
+        input.client_id === job.client_id &&
+        input.scheduled_date === job.scheduled_date &&
+        input.repeat_weeks === job.series?.interval_weeks
+
+      if (samePattern) {
+        const changes = {
+          title: input.title,
+          scheduled_time: input.scheduled_time,
+          latest_start_time: input.latest_start_time || null,
+          estimated_duration: input.estimated_duration,
+          price: input.price ?? null,
+          notes: input.notes || null,
+          pet_ids: input.pet_ids ?? null,
+        }
+        // The rule first: visits added later must follow the change too.
+        // Saving again after a failure repeats both steps safely.
+        const { error: seriesError } = await supabase.from('job_series').update(changes).eq('id', seriesId)
+        if (seriesError) throw seriesError
+        const { error } = await supabase
+          .from('jobs')
+          .update(changes)
+          .eq('series_id', seriesId)
+          .eq('status', 'pending')
+          .is('deleted_at', null)
+          .gte('scheduled_date', job.scheduled_date)
+        if (error) throw error
+        return
+      }
+
+      // Another day, rhythm or client: start a new repeat, then end the old
+      // one from this visit on. In this order a failure never loses visits.
+      const first = await createRepeatingJob(supabase, userId, input)
+      const { error: stopError } = await supabase.rpc('stop_job_series', {
+        p_series_id: seriesId,
+        p_from: job.scheduled_date,
+      })
+      if (stopError) {
+        if (first.series_id) {
+          await supabase.rpc('stop_job_series', { p_series_id: first.series_id, p_from: input.scheduled_date })
+        }
+        throw stopError
+      }
+    },
+    onSuccess: () => toast.success('This and all later visits updated'),
+    onError: (err: Error) => {
+      console.error('Update series error:', err)
+      toast.error('Could not update the repeating visits. Please try again.')
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      queryClient.invalidateQueries({ queryKey: ['routes'] })
     },
   })
 }
@@ -369,7 +506,7 @@ export function useUpdateJobStatus() {
       toast.success('Job updated')
     },
     onSettled: (_data, _err, vars) => {
-      queryClient.invalidateQueries({ queryKey: jobsQueryKey(vars.date) })
+      queryClient.invalidateQueries({ queryKey: ['jobs'] })
       queryClient.invalidateQueries({ queryKey: ['routes', vars.date] })
     },
   })
@@ -506,9 +643,20 @@ export function useDeleteJob() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ id }: { id: string; date: string }) => {
+    mutationFn: async ({ id, date, isOpen }: { id: string; date: string; isOpen: boolean }) => {
       if (!(await getSignedInUserId(supabase))) {
         throw new Error('Your session expired. Please log in again.')
+      }
+
+      // Cancelling first lets the database close the day when this was the
+      // last open stop. Otherwise the route would stay "in progress".
+      if (isOpen) {
+        const { error: cancelError } = await supabase.rpc('update_job_status_and_route', {
+          p_job_id: id,
+          p_scheduled_date: date,
+          p_status: 'cancelled',
+        })
+        if (cancelError) throw cancelError
       }
 
       const { error } = await supabase
@@ -541,7 +689,8 @@ export function useDeleteJob() {
       toast.success('Job deleted')
     },
     onSettled: (_data, _err, vars) => {
-      queryClient.invalidateQueries({ queryKey: jobsQueryKey(vars.date) })
+      queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      queryClient.invalidateQueries({ queryKey: ['routes', vars.date] })
     },
   })
 }

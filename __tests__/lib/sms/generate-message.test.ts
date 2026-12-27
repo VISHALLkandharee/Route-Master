@@ -32,4 +32,27 @@ describe('generateSMSMessage', () => {
     expect(message.length).toBeLessThanOrEqual(160)
     expect(message).toMatch(/… Reply STOP to opt out\.$/)
   })
+
+  it('does not tell the client their own name twice', async () => {
+    await expect(generateSMSMessage({
+      clientName: 'Sarah Jones',
+      businessName: 'Jake’s Mobile Grooming',
+      jobTitle: 'Dog grooming — Sarah Jones',
+      scheduledTime: '13:30:00',
+    })).resolves.toBe('Hi Sarah, Jake’s Mobile Grooming expects to arrive for Dog grooming at 1:30 PM. Reply STOP to opt out.')
+  })
+
+  it('leaves out the opt-out line for a text from the groomer’s own phone', async () => {
+    const context = {
+      clientName: 'Sarah Jones',
+      businessName: 'Jake',
+      jobTitle: 'Dog grooming',
+      scheduledTime: '13:30:00',
+      includeOptOut: false,
+    }
+    await expect(generateSMSMessage(context)).resolves.toBe('Hi Sarah, Jake expects to arrive for Dog grooming at 1:30 PM.')
+    const long = await generateSMSMessage({ ...context, jobTitle: 'Long name '.repeat(30) })
+    expect(long.length).toBeLessThanOrEqual(160)
+    expect(long).toMatch(/…$/)
+  })
 })

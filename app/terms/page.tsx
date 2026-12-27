@@ -1,6 +1,11 @@
+import Link from "next/link";
+
 export default function TermsPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-16">
+      <Link href="/" className="mb-8 inline-block text-sm text-blue-600 hover:underline">
+        Back to Routemaster
+      </Link>
       <h1 className="text-3xl font-bold text-gray-900 mb-2">
         Terms of Service
       </h1>
