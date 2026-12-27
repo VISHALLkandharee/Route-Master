@@ -92,7 +92,7 @@ const BUSINESS_TYPE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-type NotificationKey = "job_reminders" | "email_summary" | "sms_alerts";
+type NotificationKey = "client_reminder_emails" | "job_reminders" | "email_summary" | "sms_alerts";
 
 type NotificationItem = {
   key: NotificationKey;
@@ -117,6 +117,13 @@ const NOTIFICATION_ITEMS: NotificationItem[] = [
     comingSoon: false,
   },
   {
+    key: "client_reminder_emails",
+    label: "Email reminders to clients",
+    description:
+      "The afternoon before a visit, clients with an email address get a reminder in your business name. Their replies go to your account email.",
+    comingSoon: false,
+  },
+  {
     key: "sms_alerts",
     label: "SMS Alerts",
     description: "Receive SMS notifications about job cancellations or changes",
@@ -128,6 +135,8 @@ const DEFAULT_NOTIFICATION_PREFS = {
   email_summary: true,
   sms_alerts: false,
   job_reminders: true,
+  // Off until the groomer turns it on, because it writes to their clients.
+  client_reminder_emails: false,
 };
 
 function getTimezoneList(currentTimezone: string): string[] {

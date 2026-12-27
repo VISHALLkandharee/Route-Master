@@ -20,6 +20,7 @@ import { formatClock } from "@/lib/format";
 import { formatMoney } from "@/lib/payments";
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { RebookingCard } from "@/components/dashboard/rebooking-card";
+import { RemindersCard } from "@/components/dashboard/reminders-card";
 import { UnpaidCard } from "@/components/dashboard/payments/unpaid-card";
 import { PastVisitsCard } from "@/components/dashboard/past-visits-card";
 
@@ -102,6 +103,7 @@ export default function DashboardPage() {
           {!isGettingStarted && <TodayCard data={data} isLoading={isLoading} />}
           <DayNumbers data={data} isLoading={isLoading} />
           {!isLoading && (data?.activeClients ?? 0) > 0 && <RebookingCard />}
+          {!isGettingStarted && <RemindersCard />}
           {/* These two hide themselves when there is nothing to do. */}
           {!isLoading && <PastVisitsCard />}
           {!isLoading && <UnpaidCard />}
