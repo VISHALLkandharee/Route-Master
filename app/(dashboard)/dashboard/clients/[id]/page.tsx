@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ClientFormSheet } from "@/components/dashboard/clients/client-form-sheet";
 import { ClientStanding } from "@/components/dashboard/clients/client-standing";
 import { useClientVisitStats } from "@/lib/queries/rebooking";
+import { useTextClient } from "@/components/dashboard/use-text-client";
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { PaymentBadge } from "@/components/dashboard/payments/payment-badge";
 import { PetsAtStop } from "@/components/dashboard/pet-list";
@@ -39,6 +40,7 @@ export default function ClientPage() {
   const { data: stats } = useClientVisitStats();
   const { data: pastVisits } = usePastVisits();
   const [editOpen, setEditOpen] = useState(false);
+  const textClient = useTextClient();
   const client = clients?.find((item) => item.id === id);
   const today = format(new Date(), "yyyy-MM-dd");
 
@@ -71,7 +73,7 @@ export default function ClientPage() {
   const total = done.reduce((sum, visit) => sum + (visit.price ?? 0), 0);
   const isComplete = !!visits && visits.length < CLIENT_VISIT_LIMIT;
   const call = telHref(client.phone);
-  const text = smsHref(client.phone, "");
+  const canText = !!smsHref(client.phone, "");
   const pets = activePets(client.pets);
 
   return (
@@ -108,13 +110,14 @@ export default function ClientPage() {
               </Button>
             </a>
           )}
-          {text && (
-            <a href={text}>
-              <Button variant="outline">
-                <MessageSquare className="mr-1.5 h-4 w-4" />
-                Text
-              </Button>
-            </a>
+          {canText && (
+            <Button
+              variant="outline"
+              onClick={() => textClient({ clientName: client.full_name, phone: client.phone, message: "" })}
+            >
+              <MessageSquare className="mr-1.5 h-4 w-4" />
+              Text
+            </Button>
           )}
         </div>
         <p className="mt-3 flex items-start gap-1.5 text-sm text-gray-600">

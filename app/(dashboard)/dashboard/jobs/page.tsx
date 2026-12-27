@@ -51,7 +51,7 @@ import {
 } from "@/lib/queries/jobs";
 import { JobFormSheet } from "@/components/dashboard/jobs/job-form-sheet";
 import { useProfile } from "@/lib/queries/profile";
-import { reviewRequestMessage, smsHref } from "@/lib/sms/link";
+import { reviewRequestMessage } from "@/lib/sms/link";
 import { trackGoal } from "@/lib/analytics";
 import { formatMoney } from "@/lib/payments";
 import { useMarkJobUnpaid } from "@/lib/queries/payments";
@@ -71,6 +71,7 @@ import { WeekView } from "@/components/dashboard/jobs/week-view";
 import { formatClock } from "@/lib/format";
 import { PetLine } from "@/components/dashboard/pet-list";
 import { petsForVisit } from "@/lib/pets";
+import { useTextClient } from "@/components/dashboard/use-text-client";
 import { PageTransition } from "@/components/dashboard/page-transition";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -111,6 +112,7 @@ export default function JobsPage() {
   const { data: profile } = useProfile();
   const router = useRouter();
   const requestPayment = useRequestPayment();
+  const textClient = useTextClient();
   const markUnpaid = useMarkJobUnpaid();
   const [payingJob, setPayingJob] = useState<MarkPaidTarget | null>(null);
 
@@ -157,20 +159,16 @@ export default function JobsPage() {
       });
       return;
     }
-    const href = smsHref(
-      job.client?.phone ?? "",
-      reviewRequestMessage(
+    textClient({
+      clientName: job.client?.full_name ?? "this client",
+      phone: job.client?.phone ?? "",
+      message: reviewRequestMessage(
         job.client?.full_name ?? "",
         profile.business_name || profile.full_name,
         profile.review_url,
       ),
-    );
-    if (!href) {
-      toast.error("This client's phone number can't receive texts.");
-      return;
-    }
-    trackGoal("review_request_opened");
-    window.location.href = href;
+      onHandedOver: () => trackGoal("review_request_opened"),
+    });
   };
 
   const confirmDelete = () => {
