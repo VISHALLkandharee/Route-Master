@@ -13,6 +13,15 @@ export function geocodeCountry(environment: NodeJS.ProcessEnv = process.env): st
   return codes.length > 0 && codes.every((code) => /^[A-Z]{2,3}$/.test(code)) ? codes.join(',') : null
 }
 
+/** The map service didn't answer. The address itself may be fine. */
+export class MapServiceError extends Error {
+  constructor() {
+    super('The map service is not answering right now. Please try again in a few minutes.')
+    this.name = 'MapServiceError'
+  }
+}
+
+/** Null means the map has no such address. Throws MapServiceError when it couldn't be asked. */
 export async function geocodeAddress(address: string): Promise<GeocodedAddress | null> {
   const apiKey = process.env.OPENROUTESERVICE_API_KEY
   if (!apiKey) throw new Error('OPENROUTESERVICE_API_KEY is not set')
@@ -26,13 +35,22 @@ export async function geocodeAddress(address: string): Promise<GeocodedAddress |
   const country = geocodeCountry()
   if (country) url.searchParams.set('boundary.country', country)
 
-  const response = await fetch(url.toString())
-  if (!response.ok) {
-    console.error('ORS geocoding failed:', await response.text())
-    return null
+  let data
+  try {
+    const response = await fetch(url.toString())
+    if (!response.ok) {
+      console.error('ORS geocoding failed:', response.status, await response.text())
+      // The map understood the request but can't use this text.
+      if (response.status === 400 || response.status === 404) return null
+      throw new MapServiceError()
+    }
+    data = await response.json()
+  } catch (error) {
+    if (error instanceof MapServiceError) throw error
+    console.error('ORS geocoding failed:', error)
+    throw new MapServiceError()
   }
 
-  const data = await response.json()
   const feature = data?.features?.[0]
   if (!feature) return null
 

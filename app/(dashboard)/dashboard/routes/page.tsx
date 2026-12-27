@@ -55,6 +55,9 @@ import { PageTransition } from "@/components/dashboard/page-transition";
 import { getVisitDurationMinutes } from "@/lib/time/visit-duration";
 import { LogUsageSheet } from "@/components/dashboard/supplies/log-usage-sheet";
 import { useProfile } from "@/lib/queries/profile";
+import { formatClock, formatDistance } from "@/lib/format";
+import { DateJump } from "@/components/dashboard/date-jump";
+import { PhoneLink } from "@/components/dashboard/phone-link";
 import { PaymentBadge } from "@/components/dashboard/payments/payment-badge";
 import {
   MarkPaidDialog,
@@ -127,8 +130,8 @@ const RouteMap = dynamic(
 );
 
 function formatAppointmentWindow(start: string, latestStart?: string | null) {
-  const earliest = start.slice(0, 5)
-  return latestStart ? `Start between ${earliest} and ${latestStart.slice(0, 5)}` : `Starts at ${earliest}`
+  const earliest = formatClock(start)
+  return latestStart ? `Start between ${earliest} and ${formatClock(latestStart)}` : `Starts at ${earliest}`
 }
 
 export default function RoutesPage() {
@@ -151,6 +154,7 @@ export default function RoutesPage() {
   const [phoneTextedJobIds, setPhoneTextedJobIds] = useState<string[]>([]);
   const markTextSent = useMarkTextSent();
   const { data: profile } = useProfile();
+  const distance = (km: number) => formatDistance(km, profile?.timezone);
   const requestPayment = useRequestPayment();
   const [payingJob, setPayingJob] = useState<MarkPaidTarget | null>(null);
   const [supplyUsageOpen, setSupplyUsageOpen] = useState(false);
@@ -481,6 +485,7 @@ export default function RoutesPage() {
               </button>
             )}
             {isToday && <p className="text-xs text-gray-400">Today</p>}
+            <DateJump value={selectedDate} onChange={(day) => { setReplanningDate(null); setSelectedDate(day); }} />
           </div>
           <Button variant="ghost" size="icon" onClick={() => goToDay(1)}>
             <ChevronRight className="w-4 h-4" />
@@ -506,7 +511,7 @@ export default function RoutesPage() {
         )}
 
         {/* No jobs */}
-        {!jobsLoading && routableJobs.length === 0 && (
+        {!jobsLoading && routableJobs.length === 0 && sortedJobs.length === 0 && (
           <Card>
             <CardContent className="p-10 text-center">
               <div className="w-14 h-14 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -600,13 +605,11 @@ export default function RoutesPage() {
                       <div>
                         <h3 className="font-semibold text-gray-900">{optimizeRoute.proposal.mode === "remaining" ? "Review the remaining route" : "Review your proposed day"}</h3>
                         <p className="text-sm text-gray-600">
-                          {optimizeRoute.proposal.orderedJobIds.length} of {optimizeRoute.proposal.totalJobCount} stops included in the road route · {(
-                            optimizeRoute.proposal.distanceMeters / 1000
-                          ).toFixed(1)} km · {formatDuration(optimizeRoute.proposal.driveDurationSeconds / 60)} driving · {formatDuration(optimizeRoute.proposal.serviceDurationMinutes)} on-site
+                          {optimizeRoute.proposal.orderedJobIds.length} of {optimizeRoute.proposal.totalJobCount} stops included in the road route · {distance(optimizeRoute.proposal.distanceMeters / 1000)} · {formatDuration(optimizeRoute.proposal.driveDurationSeconds / 60)} driving · {formatDuration(optimizeRoute.proposal.serviceDurationMinutes)} on-site
                         </p>
                         {proposalDistanceChangeKm !== null && proposalDriveTimeChangeMinutes !== null && (
                           <p className="mt-1 text-sm font-medium text-blue-800">
-                            Compared with the current stop order: {Math.abs(proposalDistanceChangeKm).toFixed(1)} km {proposalDistanceChangeKm >= 0 ? "shorter" : "longer"} and {formatDuration(Math.abs(proposalDriveTimeChangeMinutes))} {proposalDriveTimeChangeMinutes >= 0 ? "less" : "more"} estimated driving.
+                            Compared with the current stop order: {distance(Math.abs(proposalDistanceChangeKm))} {proposalDistanceChangeKm >= 0 ? "shorter" : "longer"} and {formatDuration(Math.abs(proposalDriveTimeChangeMinutes))} {proposalDriveTimeChangeMinutes >= 0 ? "less" : "more"} estimated driving.
                           </p>
                         )}
                       </div>
@@ -681,7 +684,7 @@ export default function RoutesPage() {
                       <div>
                         <h3 className="font-semibold text-green-900">Route applied and saved</h3>
                         <p className="text-sm text-green-800">
-                          {optimizeRoute.appliedProposal.mode === "remaining" ? "Remaining route updated from your current location. Completed and active visits were kept as-is. " : ""}{optimizeRoute.appliedProposal.orderedJobIds.length} {optimizeRoute.appliedProposal.orderedJobIds.length === 1 ? "stop" : "stops"} · {(optimizeRoute.appliedProposal.distanceMeters / 1000).toFixed(1)} km · {formatDuration(optimizeRoute.appliedProposal.driveDurationSeconds / 60)} driving. The map and stop list below show the saved route.
+                          {optimizeRoute.appliedProposal.mode === "remaining" ? "Remaining route updated from your current location. Completed and active visits were kept as-is. " : ""}{optimizeRoute.appliedProposal.orderedJobIds.length} {optimizeRoute.appliedProposal.orderedJobIds.length === 1 ? "stop" : "stops"} · {distance(optimizeRoute.appliedProposal.distanceMeters / 1000)} · {formatDuration(optimizeRoute.appliedProposal.driveDurationSeconds / 60)} driving. The map and stop list below show the saved route.
                           {optimizeRoute.appliedProposal.skippedJobIds.length > 0 ? ` ${optimizeRoute.appliedProposal.skippedJobIds.length} other job(s) remain unscheduled and visible below.` : ""}
                           {optimizeRoute.appliedProposal.orderedJobIds.length > 1 && optimizeRoute.appliedProposal.appointmentConflictJobIds.length > 0 ? " Appointment-time conflicts were flagged; confirm timing with affected clients before sending messages." : ""}
                         </p>
@@ -731,7 +734,7 @@ export default function RoutesPage() {
                 </div>
                 <div>
                   <p className="text-lg font-bold text-gray-900">
-                    {route.total_distance_km?.toFixed(1) ?? "—"} km
+                    {route.total_distance_km == null ? "—" : distance(route.total_distance_km)}
                   </p>
                   <p className="text-xs text-gray-500">Total distance</p>
                 </div>
@@ -861,6 +864,11 @@ export default function RoutesPage() {
                       <p className="text-xs text-gray-500 mt-0.5">
                         {job.client?.full_name} · {job.address}
                       </p>
+                      {job.client?.phone && (
+                        <div className="mt-1 text-xs">
+                          <PhoneLink phone={job.client.phone} />
+                        </div>
+                      )}
                       <PetsAtStop pets={petsForVisit(job.client?.pets, job.pet_ids)} date={job.scheduled_date} />
                       {(job.client?.notes?.trim() || job.notes?.trim()) && (
                         <details
@@ -887,8 +895,8 @@ export default function RoutesPage() {
                     <div className="flex flex-wrap items-center justify-end gap-2 flex-shrink-0">
                       <Badge variant="outline" className="text-xs">
                         {job.latest_start_time
-                          ? `${job.scheduled_time.slice(0, 5)}–${job.latest_start_time.slice(0, 5)}`
-                          : job.scheduled_time.slice(0, 5)}
+                          ? `${formatClock(job.scheduled_time)} to ${formatClock(job.latest_start_time)}`
+                          : formatClock(job.scheduled_time)}
                       </Badge>
 
                       {(job.status === "in_progress" || isCompleted) && (
@@ -1011,7 +1019,7 @@ export default function RoutesPage() {
                   {unscheduledJobs.map((job) => (
                     <li key={job.id} className="rounded-lg bg-white/80 px-3 py-2">
                       <p className="font-medium text-gray-900">{job.title} — {job.client?.full_name ?? "Client"}</p>
-                      <p className="text-sm text-gray-600">{job.scheduled_time.slice(0, 5)} · {job.estimated_duration} min · {job.address}</p>
+                      <p className="text-sm text-gray-600">{formatClock(job.scheduled_time)} · {job.estimated_duration} min · {job.address}</p>
                     </li>
                   ))}
                 </ul>

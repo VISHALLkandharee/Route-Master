@@ -1,13 +1,4 @@
--- ============================================
--- ROUTEMASTER: ONLY VISITS THAT HAPPENED COUNT AS VISITS
--- ============================================
---
--- A past visit that was never marked done used to count as the client's last
--- visit, so a no-show hid them from "Ready to rebook". Now only visits that
--- were started or completed count. The dashboard asks about the others.
--- Same name, inputs and outputs: the live app keeps working after this runs.
---
--- To undo: supabase/rollback/20261228000003_count_only_real_visits_down.sql
+-- Undoes 20261227194724_count_only_real_visits.sql. No data is changed.
 
 CREATE OR REPLACE FUNCTION public.client_visit_stats(p_today DATE)
 RETURNS TABLE (
@@ -22,10 +13,7 @@ STABLE
 SET search_path = pg_catalog, public
 AS $$
   WITH visits AS (
-    SELECT
-      j.client_id,
-      j.scheduled_date,
-      bool_or(j.status IN ('completed', 'in_progress')) AS happened
+    SELECT j.client_id, j.scheduled_date
     FROM public.jobs AS j
     WHERE j.user_id = auth.uid()
       AND j.deleted_at IS NULL
@@ -41,7 +29,6 @@ AS $$
       ) AS gap
     FROM visits AS v
     WHERE v.scheduled_date < p_today
-      AND v.happened
   ),
   past_summary AS (
     SELECT

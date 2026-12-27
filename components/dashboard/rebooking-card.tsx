@@ -11,6 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useRebookingSuggestions } from "@/lib/queries/rebooking";
 import { rebookingMessage, type RebookingSuggestion } from "@/lib/rebooking";
 import { smsHref } from "@/lib/sms/link";
+import { formatDistance } from "@/lib/format";
+import { useProfile } from "@/lib/queries/profile";
 import { LastVisitDialog } from "@/components/dashboard/clients/last-visit-dialog";
 import { trackGoal } from "@/lib/analytics";
 
@@ -26,6 +28,7 @@ function dueLabel(s: RebookingSuggestion) {
  */
 export function RebookingCard() {
   const { data, isLoading, isError } = useRebookingSuggestions();
+  const { data: profile } = useProfile();
   // Kept while the list is open: it shrinks as soon as the dates are saved.
   const [askingAbout, setAskingAbout] = useState<{ id: string; full_name: string }[]>([]);
   const unknown = data?.withoutLastVisit ?? [];
@@ -76,7 +79,7 @@ export function RebookingCard() {
                       {s.nearRoute && (
                         <Badge variant="outline" className="text-xs bg-green-50 text-green-700 border-green-200 gap-1">
                           <MapPin className="w-3 h-3" />
-                          {s.distanceKm !== null ? `${(s.distanceKm * 0.621).toFixed(1)} mi from today’s route` : "Near today’s route"}
+                          {s.distanceKm !== null ? `${formatDistance(s.distanceKm, profile?.timezone)} from today’s route` : "Near today’s route"}
                         </Badge>
                       )}
                     </div>

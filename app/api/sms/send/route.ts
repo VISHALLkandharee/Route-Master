@@ -309,6 +309,9 @@ export async function POST(request: NextRequest) {
   })).digest('hex')
 
   if (mode === 'preview') {
+    const deliveryMode = process.env.NODE_ENV !== 'production'
+      ? 'mock'
+      : isSmsDeliveryConfigured() ? 'twilio' : 'unavailable'
     const messages = await Promise.all(eligibleJobs.map(async (job) => ({
       jobId: job.id,
       jobTitle: job.title,
@@ -327,15 +330,14 @@ export async function POST(request: NextRequest) {
         latestStartTime: job.latest_start_time,
         estimatedArrivalTime: etaByJobId.get(job.id)?.displayTime ?? null,
         estimatedArrivalIsLate: etaByJobId.get(job.id)?.isLate ?? false,
+        includeOptOut: deliveryMode !== 'unavailable',
       }),
     })))
 
     return NextResponse.json({
       previewToken,
       orderedJobIds,
-      deliveryMode: process.env.NODE_ENV !== 'production'
-        ? 'mock'
-        : isSmsDeliveryConfigured() ? 'twilio' : 'unavailable',
+      deliveryMode,
       messages,
       skipped: skippedDetails,
       etaAvailable,

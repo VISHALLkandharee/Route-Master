@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   XCircle,
   Briefcase,
-  Phone,
   Clock,
   RotateCcw,
   Repeat,
@@ -66,6 +65,10 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useUIStore } from "@/lib/store/ui-store";
 import Link from "next/link";
+import { DateJump } from "@/components/dashboard/date-jump";
+import { PhoneLink } from "@/components/dashboard/phone-link";
+import { WeekView } from "@/components/dashboard/jobs/week-view";
+import { formatClock } from "@/lib/format";
 import { PetLine } from "@/components/dashboard/pet-list";
 import { petsForVisit } from "@/lib/pets";
 import { PageTransition } from "@/components/dashboard/page-transition";
@@ -100,6 +103,7 @@ export default function JobsPage() {
     if (typeof window === "undefined") return undefined;
     return new URLSearchParams(window.location.search).get("client") ?? undefined;
   });
+  const [view, setView] = useState<"day" | "week">("day");
   const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [deletingJob, setDeletingJob] = useState<Job | null>(null);
   const [stoppingJob, setStoppingJob] = useState<Job | null>(null);
@@ -174,17 +178,10 @@ export default function JobsPage() {
       deleteJob.mutate({
         id: deletingJob.id,
         date: deletingJob.scheduled_date,
+        isOpen: deletingJob.status === "pending" || deletingJob.status === "in_progress",
       });
       setDeletingJob(null);
     }
-  };
-
-  const formatTime = (time: string) => {
-    const [h, m] = time.split(":");
-    const hour = parseInt(h, 10);
-    const period = hour >= 12 ? "PM" : "AM";
-    const displayHour = hour % 12 === 0 ? 12 : hour % 12;
-    return `${displayHour}:${m} ${period}`;
   };
 
   return (
@@ -192,7 +189,24 @@ export default function JobsPage() {
       <div className="max-w-4xl mx-auto px-4 py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
-          <h1 className="text-2xl font-bold text-gray-900">Jobs</h1>
+          <div className="flex items-center gap-4">
+            <h1 className="text-2xl font-bold text-gray-900">Jobs</h1>
+            <div className="flex rounded-lg border border-gray-200 p-0.5" role="group" aria-label="View">
+              {(["day", "week"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={view === option}
+                  onClick={() => setView(option)}
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+                    view === option ? "bg-blue-600 text-white" : "text-gray-600"
+                  }`}
+                >
+                  {option === "day" ? "Day" : "Week"}
+                </button>
+              ))}
+            </div>
+          </div>
           <Button onClick={openAddSheet}>
             <Plus className="w-4 h-4 mr-1.5" />
             Add Job
@@ -210,6 +224,17 @@ export default function JobsPage() {
           </div>
         )}
 
+        {view === "week" ? (
+          <WeekView
+            date={selectedDate}
+            onDateChange={setSelectedDate}
+            onOpenDay={(day) => {
+              setSelectedDate(day);
+              setView("day");
+            }}
+          />
+        ) : (
+        <>
         {/* Date Navigator */}
         <div className="flex items-center justify-between bg-white border border-gray-100 rounded-xl p-3 mb-6">
           <Button variant="ghost" size="icon" onClick={() => goToDay(-1)}>
@@ -229,6 +254,7 @@ export default function JobsPage() {
               </button>
             )}
             {isToday && <p className="text-xs text-gray-400">Today</p>}
+            <DateJump value={selectedDate} onChange={setSelectedDate} />
           </div>
 
           <Button variant="ghost" size="icon" onClick={() => goToDay(1)}>
@@ -284,7 +310,7 @@ export default function JobsPage() {
                 <div className="w-12 h-12 rounded-xl bg-blue-50 flex flex-col items-center justify-center flex-shrink-0">
                   <Clock className="w-3.5 h-3.5 text-blue-600 mb-0.5" />
                   <span className="text-[10px] font-semibold text-blue-700">
-                    {formatTime(job.scheduled_time)}
+                    {formatClock(job.scheduled_time)}
                   </span>
                 </div>
 
@@ -308,11 +334,10 @@ export default function JobsPage() {
                     <PaymentBadge job={job} trackedSince={profile?.payments_tracked_since} />
                   </div>
                   <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
-                    <span>{job.client?.full_name}</span>
-                    <span className="flex items-center gap-1">
-                      <Phone className="w-3 h-3" />
-                      {job.client?.phone}
-                    </span>
+                    <Link href={`/dashboard/clients/${job.client_id}`} className="hover:underline">
+                      {job.client?.full_name}
+                    </Link>
+                    {job.client?.phone && <PhoneLink phone={job.client.phone} />}
                     {job.price != null && <span>{formatMoney(job.price)}</span>}
                   </div>
                   <PetLine pets={petsForVisit(job.client?.pets, job.pet_ids)} date={job.scheduled_date} />
@@ -459,6 +484,9 @@ export default function JobsPage() {
               </div>
             ))}
           </div>
+        )}
+
+        </>
         )}
 
         <JobFormSheet

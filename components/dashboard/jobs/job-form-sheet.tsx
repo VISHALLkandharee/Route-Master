@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,7 +25,14 @@ import {
 } from "@/components/ui/select";
 import { format, parseISO } from "date-fns";
 import { useClients } from "@/lib/queries/clients";
-import { useBookedVisits, useCreateJob, useUpdateJob, type Job } from "@/lib/queries/jobs";
+import {
+  useBookedVisits,
+  useCreateJob,
+  useUpdateJob,
+  useUpdateSeries,
+  type Job,
+} from "@/lib/queries/jobs";
+import { formatClock } from "@/lib/format";
 import { visitsOverlap } from "@/lib/visit-overlap";
 import { titleForNewClient } from "@/lib/visit-client-change";
 import { activePets, petDescription, petIdsToSave } from "@/lib/pets";
@@ -87,6 +94,10 @@ export function JobFormSheet({
   const { data: clients } = useClients();
   const createJob = useCreateJob();
   const updateJob = useUpdateJob();
+  const updateSeries = useUpdateSeries();
+  const [scope, setScope] = useState<"one" | "later">("one");
+  const canEditLater = job?.status === "pending" && !!job.series_id && !!job.series?.active;
+  const editsLater = canEditLater && scope === "later";
 
   const {
     register,
@@ -128,6 +139,7 @@ export function JobFormSheet({
     const target = `${job?.id ?? "new"}|${defaultDate}|${defaultClientId ?? ""}|${waiting}`;
     if (filledFor.current === target) return;
     filledFor.current = target;
+    setScope("one");
     const defaultClient = defaultClientId
       ? clients?.find((c) => c.id === defaultClientId)
       : undefined;
@@ -142,7 +154,7 @@ export function JobFormSheet({
             estimated_duration: job.estimated_duration,
             price: job.price ?? undefined,
             notes: job.notes ?? "",
-            repeat_weeks: 0,
+            repeat_weeks: job.series?.interval_weeks ?? 0,
             pet_ids: job.pet_ids,
           }
         : {
@@ -165,7 +177,7 @@ export function JobFormSheet({
   const repeatWeeks = watch("repeat_weeks");
   const scheduledDate = watch("scheduled_date");
   const repeatPreview =
-    !isEdit && repeatWeeks > 0 && scheduledDate
+    (!isEdit || editsLater) && repeatWeeks > 0 && scheduledDate
       ? seriesDates(
           scheduledDate,
           repeatWeeks,
@@ -173,7 +185,7 @@ export function JobFormSheet({
         )
       : [];
 
-  const isPending = createJob.isPending || updateJob.isPending;
+  const isPending = createJob.isPending || updateJob.isPending || updateSeries.isPending;
 
   const [startTime, latestStart, duration] = watch([
     "scheduled_time",
@@ -187,6 +199,7 @@ export function JobFormSheet({
       ? (booked ?? []).filter(
           (visit) =>
             visit.id !== job?.id &&
+            !(editsLater && visit.series_id === job?.series_id) &&
             visitDates.some((date) =>
               visitsOverlap(visit, {
                 scheduled_date: date,
@@ -204,7 +217,12 @@ export function JobFormSheet({
 
   const onSubmit = (values: JobFormData) => {
     const data = { ...values, pet_ids: petIdsToSave(values.pet_ids, pets) };
-    if (isEdit && job) {
+    if (editsLater && job) {
+      updateSeries.mutate(
+        { job, input: { ...data, latest_start_time: data.latest_start_time || null } },
+        { onSuccess: () => onOpenChange(false) },
+      );
+    } else if (isEdit && job) {
       // Editing changes this visit only; repeat_weeks applies to new jobs.
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { repeat_weeks, ...visit } = data;
@@ -231,6 +249,30 @@ export function JobFormSheet({
           onSubmit={handleSubmit(onSubmit)}
           className="flex flex-col gap-4 px-4"
         >
+          {canEditLater && (
+            <fieldset className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2">
+              <legend className="sr-only">What to change</legend>
+              <p className="text-xs text-gray-600">This visit repeats. Change:</p>
+              {(
+                [
+                  ["one", "Only this visit"],
+                  ["later", "This and all later visits"],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2 py-1 text-sm text-gray-900">
+                  <input
+                    type="radio"
+                    name="scope"
+                    className="h-5 w-5 accent-blue-600"
+                    checked={scope === value}
+                    onChange={() => setScope(value)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          )}
+
           <div className="space-y-1.5">
             <Label htmlFor="client_id">Client</Label>
             <Controller
@@ -386,7 +428,7 @@ export function JobFormSheet({
                 {overlaps.slice(0, 3).map((visit) => (
                   <li key={visit.id}>
                     {visit.client?.full_name ?? "Client"}, {format(parseISO(visit.scheduled_date), "MMM d")} at{" "}
-                    {format(parseISO(`${visit.scheduled_date}T${visit.scheduled_time}`), "h:mm a")} for{" "}
+                    {formatClock(visit.scheduled_time)} for{" "}
                     {visit.estimated_duration} min
                   </li>
                 ))}
@@ -396,7 +438,7 @@ export function JobFormSheet({
             </div>
           )}
 
-          {!isEdit && (
+          {(!isEdit || editsLater) && (
             <div className="space-y-1.5">
               <Label htmlFor="repeat_weeks">Repeat</Label>
               <Controller
@@ -411,7 +453,7 @@ export function JobFormSheet({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {REPEAT_OPTIONS.map((option) => (
+                      {REPEAT_OPTIONS.filter((option) => !isEdit || option.value > 0).map((option) => (
                         <SelectItem key={option.value} value={String(option.value)}>
                           {option.label}
                         </SelectItem>
@@ -422,7 +464,7 @@ export function JobFormSheet({
               />
               {repeatPreview.length > 0 && (
                 <p className="text-xs text-gray-500">
-                  Creates {repeatPreview.length} visit
+                  {isEdit ? "Gives you" : "Creates"} {repeatPreview.length} visit
                   {repeatPreview.length === 1 ? "" : "s"} through{" "}
                   {format(parseISO(repeatPreview[repeatPreview.length - 1]), "MMM d")}.
                   New visits are added automatically as time goes on.
@@ -431,11 +473,6 @@ export function JobFormSheet({
             </div>
           )}
 
-          {isEdit && job?.series_id && (
-            <p className="text-xs text-gray-500 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
-              This is a repeating visit. Changes apply to this visit only.
-            </p>
-          )}
 
           {isLocked && (
             <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">

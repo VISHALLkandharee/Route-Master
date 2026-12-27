@@ -1,0 +1,194 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { format, parseISO } from "date-fns";
+import { ArrowLeft, CalendarPlus, MapPin, MessageSquare, Pencil, Phone } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ClientFormSheet } from "@/components/dashboard/clients/client-form-sheet";
+import { PageTransition } from "@/components/dashboard/page-transition";
+import { PaymentBadge } from "@/components/dashboard/payments/payment-badge";
+import { PetsAtStop } from "@/components/dashboard/pet-list";
+import { formatClock, telHref } from "@/lib/format";
+import { formatMoney } from "@/lib/payments";
+import { activePets, petsForVisit } from "@/lib/pets";
+import { useClients } from "@/lib/queries/clients";
+import { CLIENT_VISIT_LIMIT, useClientVisits } from "@/lib/queries/jobs";
+import { useProfile } from "@/lib/queries/profile";
+import { lastVisitFor } from "@/lib/rebooking";
+import { smsHref } from "@/lib/sms/link";
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Booked",
+  in_progress: "In progress",
+  completed: "Done",
+  cancelled: "Cancelled",
+};
+
+/** Everything about one client: how to reach them, their pets and past visits. */
+export default function ClientPage() {
+  const { id } = useParams<{ id: string }>();
+  const { data: clients, isLoading, isError } = useClients();
+  const { data: visits, isLoading: visitsLoading, isError: visitsError } = useClientVisits(id);
+  const { data: profile } = useProfile();
+  const [editOpen, setEditOpen] = useState(false);
+  const client = clients?.find((item) => item.id === id);
+  const today = format(new Date(), "yyyy-MM-dd");
+
+  if (!client) {
+    return (
+      <PageTransition>
+        <div className="mx-auto max-w-3xl space-y-4 px-4 py-8">
+          <BackLink />
+          {isLoading ? (
+            <Skeleton className="h-40 w-full rounded-xl" />
+          ) : (
+            <p className="text-sm text-gray-600">
+              {isError ? "Could not load this client. Please try again." : "This client is no longer in your list."}
+            </p>
+          )}
+        </div>
+      </PageTransition>
+    );
+  }
+
+  const done = (visits ?? []).filter((visit) => visit.status === "completed");
+  const upcoming = (visits ?? [])
+    .filter((visit) => visit.scheduled_date >= today && ["pending", "in_progress"].includes(visit.status))
+    .reverse();
+  const past = (visits ?? []).filter((visit) => !upcoming.includes(visit));
+  const lastVisit = lastVisitFor(client, { last_visit: done[0]?.scheduled_date ?? null });
+  const total = done.reduce((sum, visit) => sum + (visit.price ?? 0), 0);
+  const isComplete = !!visits && visits.length < CLIENT_VISIT_LIMIT;
+  const call = telHref(client.phone);
+  const text = smsHref(client.phone, "");
+  const pets = activePets(client.pets);
+
+  return (
+    <PageTransition>
+      <div className="mx-auto max-w-3xl px-4 py-8">
+        <BackLink />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="min-w-0 break-words text-2xl font-bold text-gray-900">{client.full_name}</h1>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setEditOpen(true)}>
+              <Pencil className="mr-1.5 h-4 w-4" />
+              Edit
+            </Button>
+            <Link href={`/dashboard/jobs?client=${client.id}`}>
+              <Button>
+                <CalendarPlus className="mr-1.5 h-4 w-4" />
+                Book
+              </Button>
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {call && (
+            <a href={call}>
+              <Button variant="outline">
+                <Phone className="mr-1.5 h-4 w-4" />
+                Call {client.phone}
+              </Button>
+            </a>
+          )}
+          {text && (
+            <a href={text}>
+              <Button variant="outline">
+                <MessageSquare className="mr-1.5 h-4 w-4" />
+                Text
+              </Button>
+            </a>
+          )}
+        </div>
+        <p className="mt-3 flex items-start gap-1.5 text-sm text-gray-600">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {client.address}
+        </p>
+        {client.notes && (
+          <p className="mt-3 whitespace-pre-wrap break-words rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-sm text-amber-950">
+            {client.notes}
+          </p>
+        )}
+        <PetsAtStop pets={pets} date={today} />
+
+        <dl className="mt-6 grid grid-cols-3 gap-3">
+          <Fact label="Last visit" value={lastVisit ? format(parseISO(lastVisit), "MMM d, yyyy") : "None yet"} />
+          <Fact label="Visits done" value={visits ? `${done.length}${isComplete ? "" : "+"}` : "…"} />
+          <Fact label="Total" value={visits ? `${formatMoney(total)}${isComplete ? "" : "+"}` : "…"} />
+        </dl>
+
+        {visitsError && (
+          <p role="alert" className="mt-6 text-sm text-red-600">
+            Could not load the visits. Please try again.
+          </p>
+        )}
+        {visitsLoading && <Skeleton className="mt-6 h-32 w-full rounded-xl" />}
+        {visits?.length === 0 && <p className="mt-6 text-sm text-gray-500">No visits in Routemaster yet.</p>}
+        {[
+          { title: "Coming up", list: upcoming },
+          { title: "History", list: past },
+        ].map(
+          ({ title, list }) =>
+            list.length > 0 && (
+              <section key={title} className="mt-6">
+                <h2 className="mb-2 font-semibold text-gray-900">{title}</h2>
+                <ul className="divide-y rounded-xl border border-gray-100 bg-white">
+                  {list.map((visit) => {
+                    const names = petsForVisit(client.pets, visit.pet_ids).map((pet) => pet.name);
+                    return (
+                      <li key={visit.id} className="p-4 text-sm">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-gray-900">
+                            {format(parseISO(visit.scheduled_date), "EEE, MMM d, yyyy")},{" "}
+                            {formatClock(visit.scheduled_time)}
+                          </span>
+                          <Badge variant="outline">{STATUS_LABELS[visit.status]}</Badge>
+                          <PaymentBadge job={visit} trackedSince={profile?.payments_tracked_since} />
+                        </div>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {visit.title}
+                          {names.length > 0 && pets.length > 1 && ` · ${names.join(", ")}`}
+                          {visit.price !== null && ` · ${formatMoney(visit.price)}`}
+                        </p>
+                        {visit.notes && (
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs text-gray-600">{visit.notes}</p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ),
+        )}
+        {!!visits && !isComplete && (
+          <p className="mt-3 text-xs text-gray-500">Showing the {CLIENT_VISIT_LIMIT} newest visits.</p>
+        )}
+
+        <ClientFormSheet open={editOpen} onOpenChange={setEditOpen} client={client} />
+      </div>
+    </PageTransition>
+  );
+}
+
+function BackLink() {
+  return (
+    <Link href="/dashboard/clients" className="inline-flex items-center gap-1 text-sm text-blue-600 hover:underline">
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      All clients
+    </Link>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-gray-100 bg-white p-3">
+      <dt className="text-xs text-gray-500">{label}</dt>
+      <dd className="mt-0.5 break-words font-semibold text-gray-900">{value}</dd>
+    </div>
+  );
+}
