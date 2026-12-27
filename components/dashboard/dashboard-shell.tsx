@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SidebarNav } from "./sidebar-nav";
+import { NewVersionBanner } from "./new-version-banner";
 import { createClient } from "@/lib/supabase/client";
 import { useUIStore } from "@/lib/store/ui-store";
 import { toast } from "sonner";
@@ -174,6 +175,7 @@ export function DashboardShell({
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto bg-gray-50">
+          <NewVersionBanner />
           {showPastDueBanner && (
             <div className="bg-red-600 text-white text-sm text-center py-2.5 px-4 flex items-center justify-center gap-3">
               <span>
