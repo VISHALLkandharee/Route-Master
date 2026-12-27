@@ -1,5 +1,6 @@
 import { createBrowserClient } from '@supabase/ssr'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
+import { keepOfflineDayOnlyFor } from '@/lib/offline-day'
 import { reportSignedInUser } from '@/lib/session-user'
 
 let client: ReturnType<typeof createBrowserClient> | null = null
@@ -14,7 +15,9 @@ export function createClient() {
 
   if (typeof window !== 'undefined') {
     client.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
-      reportSignedInUser(session?.user.id ?? null)
+      const userId = session?.user.id ?? null
+      reportSignedInUser(userId)
+      keepOfflineDayOnlyFor(userId)
     })
   }
 

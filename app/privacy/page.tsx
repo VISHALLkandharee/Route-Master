@@ -92,6 +92,11 @@ export default function PrivacyPage() {
             database security, encrypted connections, and secure authentication
             to protect your data.
           </p>
+          <p className="mt-2">
+            While you are signed in, your device keeps a copy of your stops for
+            today and tomorrow, with client names, addresses, phone numbers and
+            notes, so you can see them without signal. Signing out removes it.
+          </p>
         </section>
 
         <section>

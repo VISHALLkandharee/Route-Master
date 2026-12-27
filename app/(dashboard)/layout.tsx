@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { OfflineDay } from "@/components/dashboard/offline-day";
 
 export default async function DashboardLayout({
   children,
@@ -53,6 +54,7 @@ export default async function DashboardLayout({
       }}
       showPastDueBanner={showPastDueBanner}
     >
+      <OfflineDay />
       {children}
     </DashboardShell>
   );
