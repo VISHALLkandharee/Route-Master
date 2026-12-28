@@ -368,7 +368,7 @@ export default function SuppliesPage() {
 
         {/* Supply Log History Sheet */}
         <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-          <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+          <SheetContent className="w-full overflow-y-auto">
             <SheetHeader>
               <SheetTitle>Supply Usage History</SheetTitle>
             </SheetHeader>
