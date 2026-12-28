@@ -19,6 +19,7 @@ import { BottomNav } from "./bottom-nav";
 import { SidebarNav } from "./sidebar-nav";
 import { TextDialog } from "./text-dialog";
 import { NewVersionBanner } from "./new-version-banner";
+import { NoSignalBanner } from "./no-signal-banner";
 import { createClient } from "@/lib/supabase/client";
 import { useUIStore } from "@/lib/store/ui-store";
 import { toast } from "sonner";
@@ -177,6 +178,7 @@ export function DashboardShell({
 
         {/* Page Content */}
         <main className="flex-1 bg-gray-50 pb-20 md:pb-0">
+          <NoSignalBanner />
           <NewVersionBanner />
           {showPastDueBanner && (
             <div className="bg-red-600 text-white text-sm text-center py-2.5 px-4 flex items-center justify-center gap-3">
