@@ -11,6 +11,15 @@ function locationValue(location: OrderedMapStop): string {
   return location.address.trim()
 }
 
+/** Opens Google Maps at the position saved for an address, so it can be checked. */
+export function savedPositionUrl({ latitude, longitude }: Omit<OrderedMapStop, "address">): string | null {
+  if (latitude == null || longitude == null) return null
+  return `https://www.google.com/maps/search/?${new URLSearchParams({
+    api: "1",
+    query: `${latitude},${longitude}`,
+  })}`
+}
+
 /**
  * Builds a Google Maps route for the selected stop, preserving the saved stop
  * order. Mobile Google Maps URLs support fewer waypoints, so later stops are

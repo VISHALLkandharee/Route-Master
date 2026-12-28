@@ -116,6 +116,7 @@ describe('paymentRequestMessage', () => {
       amount: 85,
       visitDate: '2026-12-08',
       today: '2026-12-08',
+      askedBefore: false,
       links,
     })
     expect(message).toBe(
@@ -132,9 +133,28 @@ describe('paymentRequestMessage', () => {
       amount: 1250.5,
       visitDate: '2026-12-03',
       today: '2026-12-08',
+      askedBefore: true,
       links,
     })
     expect(message.startsWith('Hi Sam, a friendly reminder from Paws on Wheels: $1,250.50 for your visit on Dec 3 is still open.')).toBe(true)
+  })
+
+  it('does not call the first request for an older visit a reminder', () => {
+    const input = { clientName: 'Sam', businessName: 'Paws', amount: 85, visitDate: '2026-12-03', today: '2026-12-08', links }
+    const first = paymentRequestMessage({ ...input, askedBefore: false })
+    expect(first.startsWith('Hi Sam, thanks for choosing Paws! The total for your visit on Dec 3 is $85.00.')).toBe(true)
+    expect(first).not.toMatch(/reminder|already paid/)
+
+    const again = paymentRequestMessage({ ...input, askedBefore: true })
+    expect(again).toContain('a friendly reminder from Paws')
+    expect(again).toContain('If you already paid, please ignore this.')
+  })
+
+  it('follows up on a visit from today instead of thanking twice', () => {
+    const message = paymentRequestMessage({
+      clientName: 'Sam', businessName: 'Paws', amount: 85, visitDate: '2026-12-08', today: '2026-12-08', askedBefore: true, links,
+    })
+    expect(message).toContain('$85.00 for your visit today is still open.')
   })
 
   it('lists each option on its own line when there are several', () => {
@@ -144,6 +164,7 @@ describe('paymentRequestMessage', () => {
       amount: 40,
       visitDate: '2026-12-08',
       today: '2026-12-08',
+      askedBefore: false,
       links: paymentLinks(all, 40, 'n'),
     })
     expect(message).toContain('thanks for choosing us today!')

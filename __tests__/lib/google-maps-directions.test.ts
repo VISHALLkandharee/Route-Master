@@ -1,6 +1,7 @@
 import {
   buildGoogleMapsDirectionsUrl,
   getGoogleMapsWaypointLimit,
+  savedPositionUrl,
 } from '@/lib/maps/google-maps-directions'
 
 const start = { address: 'Depot, Main Street' }
@@ -40,5 +41,12 @@ describe('Google Maps directions links', () => {
   it('uses Google Maps supported waypoint counts by device class', () => {
     expect(getGoogleMapsWaypointLimit('Mozilla/5.0 (Linux; Android 14) Mobile')).toBe(3)
     expect(getGoogleMapsWaypointLimit('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe(9)
+  })
+
+  it('opens the saved position of an address, and nothing when it was never found', () => {
+    const parsed = new URL(savedPositionUrl({ latitude: 0, longitude: -112.07 })!)
+
+    expect(parsed.searchParams.get('query')).toBe('0,-112.07')
+    expect(savedPositionUrl({ latitude: null, longitude: null })).toBeNull()
   })
 })

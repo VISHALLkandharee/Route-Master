@@ -39,8 +39,12 @@ export function useRequestPayment() {
       return;
     }
 
+    const askedAt = job.payment_requested_at;
+    const name = job.client?.full_name ?? "this client";
     textClient({
-      clientName: job.client?.full_name ?? "this client",
+      title: askedAt ? `Remind ${name} to pay` : `Ask ${name} to pay`,
+      note: askedAt ? `You last asked on ${format(new Date(askedAt), "MMM d")}.` : undefined,
+      clientName: name,
       phone: job.client?.phone ?? "",
       message: paymentRequestMessage({
         clientName: job.client?.full_name ?? "",
@@ -48,6 +52,7 @@ export function useRequestPayment() {
         amount: job.price,
         visitDate: job.scheduled_date,
         today: format(new Date(), "yyyy-MM-dd"),
+        askedBefore: !!askedAt,
         links,
       }),
       onHandedOver: () => {

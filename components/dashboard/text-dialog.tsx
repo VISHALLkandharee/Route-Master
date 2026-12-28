@@ -52,8 +52,9 @@ function TextToCopy({ text }: { text: TextToSend }) {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Text {text.clientName}</DialogTitle>
+        <DialogTitle>{text.title ?? `Text ${text.clientName}`}</DialogTitle>
         <DialogDescription>
+          {text.note && <span className="mb-1 block font-medium text-gray-900">{text.note}</span>}
           This computer can&apos;t send texts. Copy the message and send it from your phone.
         </DialogDescription>
       </DialogHeader>
