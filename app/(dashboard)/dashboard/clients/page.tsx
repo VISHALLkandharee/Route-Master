@@ -10,6 +10,8 @@ import {
   MapPin,
   Users,
   FileSpreadsheet,
+  ChevronRight,
+  Eye,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -224,7 +226,7 @@ export default function ClientsPage() {
               return (
                 <li
                   key={client.id}
-                  className="relative flex items-start gap-3 p-4 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-gray-50 sm:gap-4"
+                  className="group relative flex items-start gap-3 p-4 transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-gray-50 sm:gap-4"
                 >
                   <div aria-hidden="true" className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-semibold text-sm flex-shrink-0">
                     {initials}
@@ -235,9 +237,11 @@ export default function ClientsPage() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Link
                         href={`/dashboard/clients/${client.id}`}
-                        className="font-semibold text-gray-900 truncate hover:underline"
+                        // Stretched over the whole row, under the phone link and the menu.
+                        className="flex min-w-0 items-center gap-0.5 font-semibold text-gray-900 after:absolute after:inset-0 group-hover:underline"
                       >
-                        {client.full_name}
+                        <span className="truncate">{client.full_name}</span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
                       </Link>
                       {showService && (
                         <Badge
@@ -249,7 +253,9 @@ export default function ClientsPage() {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-600">
-                      <PhoneLink phone={client.phone} />
+                      <span className="relative z-10">
+                        <PhoneLink phone={client.phone} />
+                      </span>
                       <span className="flex min-w-0 items-center gap-1">
                         <MapPin className="w-3 h-3 flex-shrink-0" />
                         <span className="truncate">{client.address}</span>
@@ -272,13 +278,19 @@ export default function ClientsPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="-mr-2 flex-shrink-0"
+                        className="relative z-10 -mr-2 flex-shrink-0"
                         aria-label={`Options for ${client.full_name}`}
                       >
                         <MoreVertical className="w-4 h-4" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link href={`/dashboard/clients/${client.id}`}>
+                          <Eye className="w-4 h-4 mr-2" />
+                          View
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => openEditSheet(client)}>
                         <Pencil className="w-4 h-4 mr-2" />
                         Edit

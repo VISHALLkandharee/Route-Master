@@ -152,4 +152,25 @@
   html {
     @apply font-sans;
   }
+  /* Tailwind leaves these with the plain arrow. */
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  label:has(input),
+  input:is([type="checkbox"], [type="radio"], [type="file"]):not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* For people whose device is set to reduce motion. Spinners keep turning,
+   because they are the only sign that something is loading. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

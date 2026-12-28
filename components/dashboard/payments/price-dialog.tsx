@@ -52,7 +52,7 @@ export function PriceDialog({ job, onClose }: { job: UnpaidJob | null; onClose: 
           </div>
           <DialogFooter>
             <Button type="submit" disabled={price === null || save.isPending}>
-              Save price
+              {save.isPending ? "Saving..." : "Save price"}
             </Button>
           </DialogFooter>
         </form>

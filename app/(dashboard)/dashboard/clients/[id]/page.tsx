@@ -92,12 +92,12 @@ export default function ClientPage() {
               <Pencil className="mr-1.5 h-4 w-4" />
               Edit
             </Button>
-            <Link href={`/dashboard/jobs?client=${client.id}`}>
-              <Button>
+            <Button asChild>
+              <Link href={`/dashboard/jobs?client=${client.id}`}>
                 <CalendarPlus className="mr-1.5 h-4 w-4" />
                 Book
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </div>
 
@@ -105,12 +105,12 @@ export default function ClientPage() {
         <div className="rounded-xl border border-gray-200 bg-white p-5">
         <div className="flex flex-wrap gap-2">
           {call && (
-            <a href={call}>
-              <Button variant="outline">
+            <Button variant="outline" asChild>
+              <a href={call}>
                 <Phone className="mr-1.5 h-4 w-4" />
                 Call {client.phone}
-              </Button>
-            </a>
+              </a>
+            </Button>
           )}
           {canText && (
             <Button

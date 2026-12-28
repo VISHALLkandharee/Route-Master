@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import Script from "next/script";
 import QueryProvider from "@/lib/providers/query-provider";
+import { MotionProvider } from "@/lib/providers/motion-provider";
 import { getAppUrl } from "@/lib/app-url";
 import "./globals.css";
 
@@ -115,7 +116,7 @@ export default function RootLayout({
 
       <body className={`antialiased ${inter.className}`}>
         <QueryProvider>
-          {children}
+          <MotionProvider>{children}</MotionProvider>
           <Toaster
             position="top-right"
             richColors

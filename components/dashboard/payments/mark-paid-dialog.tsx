@@ -85,7 +85,9 @@ export function MarkPaidDialog({
                 );
               }}
             >
-              {PAYMENT_METHOD_LABELS[method]}
+              {markPaid.isPending && markPaid.variables.method === method
+                ? "Saving..."
+                : PAYMENT_METHOD_LABELS[method]}
             </Button>
           ))}
         </div>

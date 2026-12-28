@@ -230,7 +230,7 @@ export default function OnboardingPage() {
                   initial="enter"
                   animate="center"
                   exit="exit"
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
                   className="grid grid-cols-2 gap-3"
                 >
                   {businessTypes.map((type) => {
@@ -291,7 +291,7 @@ export default function OnboardingPage() {
                   initial="enter"
                   animate="center"
                   exit="exit"
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
                   className="space-y-4"
                 >
                   <div className="space-y-1.5">
@@ -344,7 +344,7 @@ export default function OnboardingPage() {
                   initial="enter"
                   animate="center"
                   exit="exit"
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
                   className="space-y-4"
                 >
                   <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">

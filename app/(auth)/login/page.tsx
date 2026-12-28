@@ -28,12 +28,12 @@ type LoginFormData = z.infer<typeof loginSchema>;
 // ─── Animation Variants ───────────────────────────────────────
 
 const pageVariants = {
-  hidden: { opacity: 0, y: 32 },
+  hidden: { opacity: 0, y: 8 },
   visible: {
     opacity: 1,
     y: 0,
     transition: {
-      duration: 0.5,
+      duration: 0.2,
       ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
     },
   },
@@ -149,7 +149,6 @@ export default function LoginPage() {
             type: "spring",
             stiffness: 300,
             damping: 18,
-            delay: 0.15,
           }}
           className="w-16 h-16 bg-blue-600 rounded-2xl flex items-center
                      justify-center mx-auto mb-4 shadow-lg shadow-blue-200"
@@ -160,7 +159,7 @@ export default function LoginPage() {
         <motion.h1
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25, duration: 0.4 }}
+          transition={{ duration: 0.2 }}
           className="text-2xl font-bold text-gray-900 tracking-tight"
         >
           Welcome back
@@ -169,7 +168,7 @@ export default function LoginPage() {
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.35, duration: 0.4 }}
+          transition={{ duration: 0.2 }}
           className="text-gray-500 mt-1 text-sm"
         >
           Sign in to see who&apos;s due and plan your day
@@ -346,7 +345,7 @@ export default function LoginPage() {
       <motion.p
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 0.4 }}
+        transition={{ duration: 0.2 }}
         className="text-center text-sm text-gray-500 mt-6"
       >
         Don&apos;t have an account?{" "}
