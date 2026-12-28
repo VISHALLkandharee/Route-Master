@@ -638,6 +638,19 @@ export default function RoutesPage() {
                       </div>
                     )}
 
+                    {!!optimizeRoute.proposal.approximateJobIds?.length && (
+                      <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+                        <p className="font-semibold">The map only found the town for these clients, not the street.</p>
+                        <p className="mt-1">Correct the address in Clients, or Navigate may lead to the middle of town.</p>
+                        <ul className="mt-2 list-disc space-y-1 pl-5">
+                          {optimizeRoute.proposal.approximateJobIds.map((jobId) => {
+                            const job = jobs?.find((item) => item.id === jobId);
+                            return <li key={jobId}>{job?.client?.full_name ?? "Client"}: {job?.address}</li>;
+                          })}
+                        </ul>
+                      </div>
+                    )}
+
                     <ol className="mt-3 max-h-64 space-y-2 overflow-y-auto" aria-label="Proposed stop order">
                       {proposalStops.map((stop, index) => {
                         const job = jobs?.find((item) => item.id === stop.jobId);
