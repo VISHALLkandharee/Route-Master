@@ -15,8 +15,8 @@ import {
   LogOut,
   Wallet,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { signOut } from "@/lib/sign-out";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,19 +123,6 @@ const DEFAULT_NOTIFICATION_PREFS = {
   client_reminder_emails: false,
 };
 
-const sectionVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.4,
-      delay: i * 0.08,
-      ease: [0.22, 1, 0.36, 1] as [number, number, number, number],
-    },
-  }),
-};
-
 // ─── Toggle ───────────────────────────────────────────────────
 
 function Toggle({
@@ -198,7 +185,6 @@ function SectionHeading({
 // ─── Main component ────────────────────────────────────────────
 
 function SettingsPageContent() {
-  const router = useRouter();
   const supabase = createClient();
   const { data: profile, isLoading } = useProfile();
   const updateProfile = useUpdateProfile();
@@ -213,6 +199,7 @@ function SettingsPageContent() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const {
     register,
@@ -280,8 +267,7 @@ function SettingsPageContent() {
         throw new Error(data.error || "Failed to delete account");
       }
       await supabase.auth.signOut();
-      toast.success("Account deleted successfully.");
-      router.push("/");
+      window.location.replace("/");
     } catch (err: unknown) {
       toast.error(
         err instanceof Error && err.message
@@ -293,9 +279,8 @@ function SettingsPageContent() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
-    toast.success("Signed out successfully");
-    router.push("/login");
+    setIsSigningOut(true);
+    if (!(await signOut(supabase))) setIsSigningOut(false);
   };
 
   return (
@@ -340,24 +325,15 @@ function SettingsPageContent() {
         )}
 
         {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-        >
+        <div>
           <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
           <p className="text-gray-500 mt-1">
             Manage your profile and account preferences
           </p>
-        </motion.div>
+        </div>
 
         {/* ── Section 1: Profile ── */}
-        <motion.div
-          custom={0}
-          variants={sectionVariants}
-          initial="hidden"
-          animate="visible"
-        >
+        <div>
           <Card>
             <CardContent className="p-6">
               <SectionHeading
@@ -427,15 +403,10 @@ function SettingsPageContent() {
               )}
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
 
         {/* ── Section 2: Business ── */}
-        <motion.div
-          custom={1}
-          variants={sectionVariants}
-          initial="hidden"
-          animate="visible"
-        >
+        <div>
           <Card>
             <CardContent className="p-6">
               <SectionHeading
@@ -596,16 +567,12 @@ function SettingsPageContent() {
               )}
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
 
         {/* ── Section 2b: Getting paid ── */}
-        <motion.div
+        <div
           id="payments"
           className="scroll-mt-20"
-          custom={2}
-          variants={sectionVariants}
-          initial="hidden"
-          animate="visible"
         >
           <Card>
             <CardContent className="p-6">
@@ -625,15 +592,10 @@ function SettingsPageContent() {
               )}
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
 
         {/* ── Section 3: Notifications ── */}
-        <motion.div
-          custom={3}
-          variants={sectionVariants}
-          initial="hidden"
-          animate="visible"
-        >
+        <div>
           <Card>
             <CardContent className="p-6">
               <SectionHeading
@@ -666,16 +628,10 @@ function SettingsPageContent() {
               </div>
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
 
         {/* ── Section 4: Account ── */}
-        <motion.div
-          custom={4}
-          variants={sectionVariants}
-          initial="hidden"
-          animate="visible"
-          className="space-y-4"
-        >
+        <div className="space-y-4">
           {/* Sign out */}
           <Card>
             <CardContent className="p-6">
@@ -686,9 +642,9 @@ function SettingsPageContent() {
                     Sign out of your account on this device
                   </p>
                 </div>
-                <Button variant="outline" onClick={handleLogout}>
+                <Button variant="outline" onClick={handleLogout} disabled={isSigningOut}>
                   <LogOut className="w-4 h-4 mr-2" />
-                  Sign Out
+                  {isSigningOut ? "Signing out..." : "Sign Out"}
                 </Button>
               </div>
             </CardContent>
@@ -744,7 +700,7 @@ function SettingsPageContent() {
               </div>
             </CardContent>
           </Card>
-        </motion.div>
+        </div>
 
         {/* Delete confirmation */}
         <AlertDialog

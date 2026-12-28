@@ -334,7 +334,10 @@ export default function JobsPage() {
                     <PaymentBadge job={job} trackedSince={profile?.payments_tracked_since} />
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-sm text-gray-600">
-                    <Link href={`/dashboard/clients/${job.client_id}`} className="hover:underline">
+                    <Link
+                      href={`/dashboard/clients/${job.client_id}`}
+                      className="font-medium text-blue-700 hover:underline"
+                    >
                       {job.client?.full_name}
                     </Link>
                     {job.client?.phone && <PhoneLink phone={job.client.phone} />}

@@ -101,12 +101,12 @@ export function RebookingCard() {
                         Text
                       </Button>
                     )}
-                    <Link href={`/dashboard/jobs?client=${s.client.id}`}>
-                      <Button size="sm">
+                    <Button size="sm" asChild>
+                      <Link href={`/dashboard/jobs?client=${s.client.id}`}>
                         <CalendarPlus className="w-3.5 h-3.5 mr-1" />
                         Book
-                      </Button>
-                    </Link>
+                      </Link>
+                    </Button>
                   </div>
                 </li>
               );

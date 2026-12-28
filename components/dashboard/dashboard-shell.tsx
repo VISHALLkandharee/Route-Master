@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { MapPin, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -22,8 +21,7 @@ import { NewVersionBanner } from "./new-version-banner";
 import { NoSignalBanner } from "./no-signal-banner";
 import { createClient } from "@/lib/supabase/client";
 import { useUIStore } from "@/lib/store/ui-store";
-import { clearOfflineDay } from "@/lib/offline-day";
-import { toast } from "sonner";
+import { leaveWhenSignedOut, signOut } from "@/lib/sign-out";
 
 interface DashboardShellProps {
   profile: {
@@ -40,7 +38,6 @@ export function DashboardShell({
   children,
   showPastDueBanner,
 }: DashboardShellProps) {
-  const router = useRouter();
   const supabase = createClient();
   const { isSidebarOpen, toggleSidebar } = useUIStore();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -52,18 +49,7 @@ export function DashboardShell({
     .join("")
     .toUpperCase();
 
-  const handleLogout = async () => {
-    clearOfflineDay();
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      toast.error("Couldn't sign out. Check your signal and try again.");
-      return;
-    }
-    document.cookie =
-      "rm_sub_status=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    toast.success("Signed out");
-    router.push("/login");
-  };
+  useEffect(() => leaveWhenSignedOut(supabase), [supabase]);
 
   return (
     <div className="min-h-screen flex">
@@ -172,7 +158,7 @@ export function DashboardShell({
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={handleLogout}
+                onClick={() => void signOut(supabase)}
                 className="text-red-600 focus:text-red-600"
               >
                 <LogOut className="w-4 h-4 mr-2" />

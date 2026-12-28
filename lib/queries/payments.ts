@@ -129,10 +129,11 @@ export function useMarkJobUnpaid() {
         .eq('id', id)
       if (error) throw error
     },
-    onSuccess: () => toast.success('Marked as unpaid'),
-    onError: (err: Error) => {
+    onMutate: () => toast.loading('Saving...'),
+    onSuccess: (_data, _vars, notice) => toast.success('Marked as unpaid', { id: notice }),
+    onError: (err: Error, _vars, notice) => {
       console.error('Mark unpaid error:', err)
-      toast.error('Could not update the payment.')
+      toast.error('Could not update the payment.', { id: notice })
     },
     onSettled: (_data, _err, vars) => refreshAfterPayment(queryClient, vars.date),
   })

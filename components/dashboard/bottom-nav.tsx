@@ -27,6 +27,7 @@ export function BottomNav({ onMore }: { onMore: () => void }) {
           <Link
             key={href}
             href={href}
+            prefetch
             aria-current={active ? "page" : undefined}
             className={cn(ITEM_CLASS, active ? "text-blue-700" : "text-gray-500")}
           >

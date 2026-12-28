@@ -16,6 +16,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardStats, type DashboardStats } from "@/lib/queries/dashboard";
+import { usePastVisits } from "@/lib/queries/jobs";
+import { useUnpaidJobs } from "@/lib/queries/payments";
+import { useRebookingSuggestions } from "@/lib/queries/rebooking";
 import { formatClock } from "@/lib/format";
 import { formatMoney } from "@/lib/payments";
 import { PageTransition } from "@/components/dashboard/page-transition";
@@ -33,6 +36,11 @@ function getGreeting(): string {
 
 export default function DashboardPage() {
   const { data, isLoading } = useDashboardStats();
+  // The cards below show once the day's numbers are in. Their data is asked for
+  // now, so they come with the numbers and not one after another.
+  useRebookingSuggestions();
+  usePastVisits();
+  useUnpaidJobs();
   const [greeting] = useState(getGreeting);
 
   const firstName = data?.profile.full_name.split(" ")[0] ?? "";
@@ -80,13 +88,13 @@ export default function DashboardPage() {
             {!isGettingStarted && (
               <>
                 <Button variant="outline" asChild>
-                  <Link href="/dashboard/clients?new=true">
+                  <Link href="/dashboard/clients?new=true" prefetch>
                     <UserPlus className="h-4 w-4" />
                     Add Client
                   </Link>
                 </Button>
                 <Button asChild>
-                  <Link href="/dashboard/jobs?new=true">
+                  <Link href="/dashboard/jobs?new=true" prefetch>
                     <Plus className="h-4 w-4" />
                     Add Job
                   </Link>
@@ -263,7 +271,7 @@ function TodayCard({ data, isLoading }: { data?: DashboardStats; isLoading: bool
             <Briefcase className="mx-auto mb-3 h-8 w-8 text-gray-300" aria-hidden="true" />
             <p className="mb-4 text-sm text-gray-600">No jobs today</p>
             <Button variant="outline" asChild>
-              <Link href="/dashboard/jobs?new=true">
+              <Link href="/dashboard/jobs?new=true" prefetch>
                 <Plus className="h-4 w-4" />
                 Add a job for today
               </Link>

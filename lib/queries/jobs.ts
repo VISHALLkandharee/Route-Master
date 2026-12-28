@@ -624,16 +624,18 @@ export function useStopJobSeries() {
       }
       return (data as number | null) ?? 0
     },
-    onSuccess: (removed) => {
+    onMutate: () => toast.loading('Stopping the repeating visits...'),
+    onSuccess: (removed, _vars, notice) => {
       queryClient.invalidateQueries({ queryKey: ['jobs'] })
       queryClient.invalidateQueries({ queryKey: ['rebooking'] })
       toast.success(
         removed === 1
           ? 'Stopped repeating. 1 upcoming visit removed.'
           : `Stopped repeating. ${removed} upcoming visits removed.`,
+        { id: notice },
       )
     },
-    onError: (err: Error) => toast.error(err.message),
+    onError: (err: Error, _vars, notice) => toast.error(err.message, { id: notice }),
   })
 }
 
