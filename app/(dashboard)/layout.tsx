@@ -13,7 +13,7 @@ export default async function DashboardLayout({
   const { data: profile, error } = await supabase
     .from("users")
     .select(
-      "full_name, business_name, avatar_url, onboarding_completed, subscription_status",
+      "full_name, business_name, avatar_url, onboarding_completed, subscription_status, trial_ends_at, timezone",
     )
     .single();
 
@@ -43,16 +43,16 @@ export default async function DashboardLayout({
     redirect("/onboarding");
   }
 
-  const showPastDueBanner = profile.subscription_status === "past_due";
-
   return (
     <DashboardShell
       profile={{
         full_name: profile.full_name,
         business_name: profile.business_name,
         avatar_url: profile.avatar_url,
+        subscription_status: profile.subscription_status,
+        trial_ends_at: profile.trial_ends_at,
+        timezone: profile.timezone,
       }}
-      showPastDueBanner={showPastDueBanner}
     >
       <OfflineDay />
       {children}

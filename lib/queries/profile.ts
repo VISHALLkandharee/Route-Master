@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient, getSignedInUserId } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -62,6 +63,42 @@ export function useProfile() {
       return data
     },
   })
+}
+
+const CONFIRM_EVERY_MS = 2000
+const CONFIRM_TRIES = 20
+
+/**
+ * Stripe tells us about a payment a moment after sending the person back, so
+ * the plan is read again until it shows. Then the page is refreshed too, which
+ * opens the menu. Returns true once the wait takes too long.
+ */
+export function useRefreshPlanWhile(isWaiting: boolean): boolean {
+  const queryClient = useQueryClient()
+  const router = useRouter()
+  const [isLate, setIsLate] = useState(false)
+  const hasWaited = useRef(false)
+
+  useEffect(() => {
+    if (!isWaiting) {
+      if (hasWaited.current) router.refresh()
+      hasWaited.current = false
+      return
+    }
+    hasWaited.current = true
+    let tries = 0
+    const timer = setInterval(() => {
+      tries += 1
+      void queryClient.invalidateQueries({ queryKey: profileQueryKey })
+      if (tries === CONFIRM_TRIES) {
+        setIsLate(true)
+        clearInterval(timer)
+      }
+    }, CONFIRM_EVERY_MS)
+    return () => clearInterval(timer)
+  }, [isWaiting, queryClient, router])
+
+  return isLate
 }
 
 // ─── Complete Onboarding (Optimistic) ────────────────────────

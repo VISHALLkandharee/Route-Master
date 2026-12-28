@@ -45,8 +45,11 @@ export async function proxy(request: NextRequest) {
     const access = await getSubscriptionAccess(supabase, userId)
 
     if (access.status === 'blocked') {
+      // Settings says which page didn't open. /dashboard itself names none:
+      // that is where signing in leads.
+      const from = path.split('/')[2]
       return NextResponse.redirect(
-        new URL('/dashboard/settings?upgrade=true', request.url),
+        new URL(`/dashboard/settings?upgrade=true${from ? `&from=${encodeURIComponent(from)}` : ''}`, request.url),
       )
     }
 

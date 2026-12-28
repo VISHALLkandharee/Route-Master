@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { differenceInDays, format } from "date-fns";
+import { format } from "date-fns";
 import {
   AlertTriangle,
   Briefcase,
@@ -26,6 +26,7 @@ import { RebookingCard } from "@/components/dashboard/rebooking-card";
 import { RemindersCard } from "@/components/dashboard/reminders-card";
 import { UnpaidCard } from "@/components/dashboard/payments/unpaid-card";
 import { PastVisitsCard } from "@/components/dashboard/past-visits-card";
+import { trialDaysLeft } from "@/lib/plan-notice";
 
 function getGreeting(): string {
   const h = new Date().getHours();
@@ -44,9 +45,7 @@ export default function DashboardPage() {
   const [greeting] = useState(getGreeting);
 
   const firstName = data?.profile.full_name.split(" ")[0] ?? "";
-  const daysLeft = data?.profile.trial_ends_at
-    ? differenceInDays(new Date(data.profile.trial_ends_at), new Date())
-    : null;
+  const daysLeft = data ? trialDaysLeft(data.profile) : null;
   const isGettingStarted = !!data && (data.activeClients === 0 || !data.hasJobs);
 
   return (
@@ -66,18 +65,15 @@ export default function DashboardPage() {
               </h1>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-gray-600">
                 <p>{format(new Date(), "EEEE, MMMM d")}</p>
-                {data?.profile.subscription_status === "trial" && daysLeft !== null && (
+                {/* The last days are on the bar at the top of every page. */}
+                {daysLeft !== null && daysLeft > 3 && (
                   <Link
-                    href="/dashboard/settings"
+                    href="/dashboard/settings#billing"
                     className={`text-sm font-medium ${
-                      daysLeft <= 3
-                        ? "rounded-full bg-red-100 px-2.5 py-0.5 text-red-800"
-                        : daysLeft <= 7
-                          ? "rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-900"
-                          : "hover:underline"
+                      daysLeft <= 7 ? "rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-900" : "hover:underline"
                     }`}
                   >
-                    {daysLeft <= 0 ? "Trial expired" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left in trial`}
+                    {daysLeft} days left in trial
                   </Link>
                 )}
               </div>
