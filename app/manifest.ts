@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 
 // Lets groomers add Routemaster to their phone's home screen and open it
-// full screen, like an app. No offline mode: every screen still needs signal.
+// full screen, like an app. Without signal, only the next stops are shown
+// (public/offline.html).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Routemaster",

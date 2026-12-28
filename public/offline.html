@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>No signal | Routemaster</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f9fafb; color: #111827; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { margin: 0; font-size: 24px; line-height: 1.25; }
+  h2 { margin: 28px 0 8px; font-size: 18px; }
+  p { margin: 4px 0 0; }
+  .muted { color: #4b5563; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .stops { border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
+  .stops > li { padding: 16px; }
+  .stops > li + li { border-top: 1px solid #f3f4f6; }
+  .top { display: flex; gap: 12px; align-items: baseline; }
+  .time { flex: none; min-width: 4.75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .name { font-weight: 600; overflow-wrap: anywhere; }
+  .done .name, .done .time { color: #6b7280; }
+  a { color: #1d4ed8; }
+  .address { overflow-wrap: anywhere; }
+  .call { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; padding: 0 16px; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; text-decoration: none; }
+  .pet, .note { margin-top: 8px; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .note { padding: 8px 12px; border-radius: 8px; background: #fffbeb; color: #451a03; }
+  .warning { color: #b91c1c; font-weight: 600; }
+  button { min-height: 44px; margin-top: 16px; padding: 0 16px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 600; }
+  a:focus-visible, button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>No signal</h1>
+  <p class="muted" id="about">Routemaster needs signal to open.</p>
+  <button type="button" id="retry">Try again</button>
+  <div id="days"></div>
+</main>
+<script>
+  (function () {
+    var KEY = "routemaster-offline-day"; // OFFLINE_DAY_KEY in lib/offline-day.ts
+
+    function add(parent, tag, className, text) {
+      var element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text) element.textContent = text;
+      parent.appendChild(element);
+      return element;
+    }
+    function dayKey(date) {
+      var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+      return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+    }
+    function read() {
+      // Signed out: the sign-in cookie is gone, so show nobody's clients.
+      if (!/(^|;\s*)sb-[^=]*-auth-token(\.\d+)?=/.test(document.cookie)) return null;
+      try {
+        var day = JSON.parse(localStorage.getItem(KEY));
+        return day && Array.isArray(day.stops) ? day : null;
+      } catch (error) {
+        return null;
+      }
+    }
+    function showStop(list, stop) {
+      var item = add(list, "li", stop.done ? "done" : "");
+      var top = add(item, "div", "top");
+      add(top, "span", "time", stop.time);
+      add(top, "span", "name", stop.name + (stop.done ? " (done)" : ""));
+      add(item, "p", "address", stop.address);
+      (stop.pets || []).forEach(function (pet) {
+        var line = add(item, "div", "pet", pet.text);
+        if (pet.warnings.length) add(line, "span", "warning", " " + pet.warnings.join(", "));
+        if (pet.notes) add(line, "div", "muted", pet.notes);
+      });
+      if (stop.clientNotes) add(item, "div", "note", stop.clientNotes);
+      if (stop.visitNotes) add(item, "div", "note", "This visit: " + stop.visitNotes);
+      if (stop.call) add(item, "a", "call", "Call " + stop.phone).href = stop.call;
+      else if (stop.phone) add(item, "p", "muted", stop.phone);
+    }
+
+    var day = read();
+    if (day) {
+      var saved = new Date(day.savedAt);
+      document.getElementById("about").textContent =
+        "These are your stops as saved on this device " +
+        saved.toLocaleString([], { weekday: "long", hour: "numeric", minute: "2-digit" }) +
+        ". Changes since then are missing, and you can't change anything here.";
+      var now = new Date();
+      var days = [
+        ["Today", dayKey(now)],
+        ["Tomorrow", dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))],
+      ];
+      days.forEach(function (entry) {
+        var stops = day.stops.filter(function (stop) { return stop.date === entry[1]; });
+        if (!stops.length && entry[0] === "Tomorrow") return;
+        var section = add(document.getElementById("days"), "section");
+        add(section, "h2", "", entry[0]);
+        if (!stops.length) {
+          add(section, "p", "muted", "No stops were saved for today.");
+          return;
+        }
+        var list = add(section, "ul", "stops");
+        stops.forEach(function (stop) { showStop(list, stop); });
+      });
+    }
+
+    document.getElementById("retry").addEventListener("click", function () { location.reload(); });
+    window.addEventListener("online", function () { location.reload(); });
+  })();
+</script>
+</body>
+</html>

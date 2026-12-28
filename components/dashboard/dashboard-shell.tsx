@@ -22,6 +22,7 @@ import { NewVersionBanner } from "./new-version-banner";
 import { NoSignalBanner } from "./no-signal-banner";
 import { createClient } from "@/lib/supabase/client";
 import { useUIStore } from "@/lib/store/ui-store";
+import { clearOfflineDay } from "@/lib/offline-day";
 import { toast } from "sonner";
 
 interface DashboardShellProps {
@@ -52,7 +53,12 @@ export function DashboardShell({
     .toUpperCase();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    clearOfflineDay();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      toast.error("Couldn't sign out. Check your signal and try again.");
+      return;
+    }
     document.cookie =
       "rm_sub_status=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
     toast.success("Signed out");
