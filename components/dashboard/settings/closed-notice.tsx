@@ -1,28 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { Loader2, Lock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { BillingActions } from "@/components/dashboard/settings/billing-actions";
-import { CLOSED_NOTICE_ID, pageLabel } from "@/components/dashboard/sidebar-nav";
 import { closedNotice, type Plan } from "@/lib/plan-notice";
 
-interface ClosedNoticeProps {
-  plan: Plan;
-  /** The page they tried to open, from the address. */
-  from: string | null;
-}
-
-/** Says why the rest of the app is closed, with what opens it right there. */
-export function ClosedNotice({ plan, from }: ClosedNoticeProps) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const page = pageLabel(from);
-
-  // They were sent here from another page: bring the reason into view.
-  useEffect(() => {
-    if (page) heading.current?.focus();
-  }, [page]);
-
+/** Says why they can only look, with what changes that right there. */
+export function ClosedNotice({ plan }: { plan: Plan }) {
   const notice = closedNotice(plan);
   if (!notice) return null;
 
@@ -34,15 +18,7 @@ export function ClosedNotice({ plan, from }: ClosedNoticeProps) {
             <Lock className="h-5 w-5 text-blue-700" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2
-              ref={heading}
-              id={CLOSED_NOTICE_ID}
-              tabIndex={-1}
-              className="scroll-mt-28 text-lg font-bold text-gray-900 outline-none"
-            >
-              {notice.title}
-            </h2>
-            {page && <p className="mt-1 text-sm font-medium text-gray-900">That&apos;s why {page} didn&apos;t open.</p>}
+            <h2 className="text-lg font-bold text-gray-900">{notice.title}</h2>
             <p className="mt-1 text-sm text-gray-700">{notice.body}</p>
           </div>
         </div>
@@ -63,7 +39,7 @@ export function ConfirmingPayment({ isLate }: { isLate: boolean }) {
           <p className="mt-1 text-sm text-gray-700">
             {isLate
               ? "This is taking longer than usual. Please don't pay again. Reload this page in a few minutes, or contact support if it stays like this."
-              : "This usually takes a few seconds. Your clients and jobs open as soon as it's done."}
+              : "This usually takes a few seconds. You can carry on as soon as it's done."}
           </p>
         </div>
       </CardContent>

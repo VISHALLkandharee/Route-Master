@@ -15,10 +15,10 @@ describe('closedNotice', () => {
   ])('%s: %s', (status, title) => {
     const notice = closedNotice(plan(status), now)
     expect(notice?.title).toBe(title)
-    expect(notice?.body).toContain('still saved')
+    expect(notice?.body).toContain('still look at everything')
   })
 
-  it('says nothing while the app is open', () => {
+  it('says nothing while the plan is open', () => {
     expect(closedNotice(plan('active'), now)).toBeNull()
     expect(closedNotice(plan('past_due'), now)).toBeNull()
     expect(closedNotice(plan('trial', '2026-12-28T20:00:01Z'), now)).toBeNull()

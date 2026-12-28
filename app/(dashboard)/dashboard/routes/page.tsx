@@ -52,6 +52,7 @@ import { MAX_SMS_CHARACTERS, OPT_OUT_SUFFIX } from "@/lib/sms/generate-message";
 import { AnimatePresence, motion } from "framer-motion";
 import { StartLocationInput } from "@/components/dashboard/routes/start-location-input";
 import { useTextClient } from "@/components/dashboard/use-text-client";
+import { useCanChange } from "@/components/dashboard/plan-gate";
 import { PageTransition } from "@/components/dashboard/page-transition";
 import { getVisitDurationMinutes } from "@/lib/time/visit-duration";
 import { LogUsageSheet } from "@/components/dashboard/supplies/log-usage-sheet";
@@ -146,6 +147,7 @@ export default function RoutesPage() {
   const sendSMS = useSendSMS();
   const startDay = useStartDay();
   const updateStatus = useUpdateJobStatus();
+  const canChange = useCanChange();
   const lowStockSupplies = (supplies ?? []).filter((supply) => supply.is_low_stock);
 
   const [editedLocations, setEditedLocations] = useState<Record<string, string>>({});
@@ -196,7 +198,7 @@ export default function RoutesPage() {
   };
 
   const handleReviewArrivalTexts = async () => {
-    if (!selectedDate) return;
+    if (!selectedDate || !canChange()) return;
     try {
       const preview = await prepareSMS.mutateAsync(selectedDate);
       setSMSReview(preview);
@@ -267,7 +269,7 @@ export default function RoutesPage() {
     (route?.status === "completed" && !canPlanRemainingJobs);
 
   const handleOptimize = () => {
-    if (!startLocation.trim()) return;
+    if (!startLocation.trim() || !canChange()) return;
     const detectedCoordinates =
       detectedStartPoint?.date === selectedDate &&
       detectedStartPoint.label === startLocation
@@ -550,6 +552,7 @@ export default function RoutesPage() {
                   </div>
                   {route?.status === "in_progress" && pendingJobs.length > 0 && !replanningRemaining && (
                     <Button variant="outline" onClick={() => {
+                      if (!canChange()) return;
                       setReplanningDate(selectedDate);
                       setEditedLocations((previous) => ({ ...previous, [`remaining:${selectedDate}`]: "" }));
                       setDetectedStartPoint(null);
@@ -687,7 +690,7 @@ export default function RoutesPage() {
 
                     <div className="mt-4 flex flex-wrap justify-end gap-2">
                       <Button variant="outline" onClick={() => optimizeRoute.discard()} disabled={optimizeRoute.isApplying}>Discard proposal</Button>
-                      <Button onClick={optimizeRoute.apply} disabled={!proposalCanApply || (routeIsLocked && optimizeRoute.proposal.mode !== "remaining") || optimizeRoute.isApplying}>
+                      <Button onClick={() => canChange() && optimizeRoute.apply()} disabled={!proposalCanApply || (routeIsLocked && optimizeRoute.proposal.mode !== "remaining") || optimizeRoute.isApplying}>
                         {optimizeRoute.isApplying ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Saving route...</> : optimizeRoute.proposal.mode === "remaining" ? `Apply remaining route (${optimizeRoute.proposal.orderedJobIds.length} ${optimizeRoute.proposal.orderedJobIds.length === 1 ? "stop" : "stops"})` : routeIsLocked ? "Workday route is locked" : optimizeRoute.proposal.skippedJobIds.length > 0 ? `Apply route for ${optimizeRoute.proposal.orderedJobIds.length} ${optimizeRoute.proposal.orderedJobIds.length === 1 ? "stop" : "stops"}` : "Apply this route"}
                       </Button>
                     </div>
@@ -786,7 +789,7 @@ export default function RoutesPage() {
               {route?.status === "optimized" && (
                 <Button
                   size="sm"
-                  onClick={() => startDay.mutate(selectedDate)}
+                  onClick={() => canChange() && startDay.mutate(selectedDate)}
                   disabled={startDay.isPending || !!optimizeRoute.proposal}
                   title={optimizeRoute.proposal ? "Apply or discard the route proposal before starting the day." : undefined}
                 >
@@ -920,6 +923,7 @@ export default function RoutesPage() {
                           variant="outline"
                           className="border-amber-200 text-amber-800 hover:bg-amber-50"
                           onClick={() => {
+                            if (!canChange()) return;
                             setSupplyUsageJob({
                               id: job.id,
                               scheduled_date: job.scheduled_date,
@@ -951,6 +955,7 @@ export default function RoutesPage() {
                             size="sm"
                             className="bg-green-600 hover:bg-green-700"
                             onClick={() =>
+                              canChange() &&
                               setPayingJob({
                                 id: job.id,
                                 scheduled_date: job.scheduled_date,
@@ -985,6 +990,7 @@ export default function RoutesPage() {
                           className="bg-blue-600 hover:bg-blue-700"
                           disabled={updateStatus.isPending || optimizeRoute.isApplying}
                           onClick={() => {
+                            if (!canChange()) return;
                             optimizeRoute.discard("Visit status changed, so the route preview was cleared. Replan to review the latest stops.");
                             updateStatus.mutate({
                               id: job.id,
@@ -1004,6 +1010,7 @@ export default function RoutesPage() {
                           className="bg-green-600 hover:bg-green-700"
                           disabled={updateStatus.isPending || optimizeRoute.isApplying}
                           onClick={() => {
+                            if (!canChange()) return;
                             optimizeRoute.discard("Visit status changed, so the route preview was cleared. Replan to review the latest stops.");
                             updateStatus.mutate({
                               id: job.id,

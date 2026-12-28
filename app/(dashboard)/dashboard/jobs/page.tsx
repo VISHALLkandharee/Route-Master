@@ -67,6 +67,7 @@ import { useUIStore } from "@/lib/store/ui-store";
 import Link from "next/link";
 import { DateJump } from "@/components/dashboard/date-jump";
 import { PhoneLink } from "@/components/dashboard/phone-link";
+import { useCanChange, useIsReadOnly } from "@/components/dashboard/plan-gate";
 import { WeekView } from "@/components/dashboard/jobs/week-view";
 import { formatClock } from "@/lib/format";
 import { PetLine } from "@/components/dashboard/pet-list";
@@ -94,6 +95,8 @@ export default function JobsPage() {
   const { data: clients } = useClients();
   const deleteJob = useDeleteJob();
   const updateStatus = useUpdateJobStatus();
+  const canChange = useCanChange();
+  const isReadOnly = useIsReadOnly();
 
   const [formOpen, setFormOpen] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -142,17 +145,24 @@ export default function JobsPage() {
     setSelectedDate(format(newDate, "yyyy-MM-dd"));
   };
 
+  const setStatus = (job: Job, status: Job["status"]) => {
+    if (canChange()) updateStatus.mutate({ id: job.id, status, date: job.scheduled_date });
+  };
+
   const openAddSheet = () => {
+    if (!canChange()) return;
     setEditingJob(null);
     setFormOpen(true);
   };
 
   const openEditSheet = (job: Job) => {
+    if (!canChange()) return;
     setEditingJob(job);
     setFormOpen(true);
   };
 
   const askForReview = (job: Job) => {
+    if (!canChange()) return;
     if (!profile?.review_url) {
       toast.info("Add your Google review link in Settings first.", {
         action: { label: "Open Settings", onClick: () => router.push("/dashboard/settings") },
@@ -365,25 +375,13 @@ export default function JobsPage() {
                     {job.status === "pending" ? (
                       <>
                         <DropdownMenuItem
-                          onClick={() =>
-                            updateStatus.mutate({
-                              id: job.id,
-                              status: "in_progress",
-                              date: job.scheduled_date,
-                            })
-                          }
+                          onClick={() => setStatus(job, "in_progress")}
                         >
                           <Clock className="w-4 h-4 mr-2 text-blue-600" />
                           Start Visit
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          onClick={() =>
-                            updateStatus.mutate({
-                              id: job.id,
-                              status: "cancelled",
-                              date: job.scheduled_date,
-                            })
-                          }
+                          onClick={() => setStatus(job, "cancelled")}
                         >
                           <XCircle className="w-4 h-4 mr-2 text-gray-500" />
                           Cancel Job
@@ -392,25 +390,13 @@ export default function JobsPage() {
                     ) : job.status === "in_progress" ? (
                       <>
                         <DropdownMenuItem
-                          onClick={() =>
-                            updateStatus.mutate({
-                              id: job.id,
-                              status: "completed",
-                              date: job.scheduled_date,
-                            })
-                          }
+                          onClick={() => setStatus(job, "completed")}
                         >
                           <CheckCircle2 className="w-4 h-4 mr-2 text-green-600" />
                           Mark as Completed
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          onClick={() =>
-                            updateStatus.mutate({
-                              id: job.id,
-                              status: "cancelled",
-                              date: job.scheduled_date,
-                            })
-                          }
+                          onClick={() => setStatus(job, "cancelled")}
                         >
                           <XCircle className="w-4 h-4 mr-2 text-gray-500" />
                           Cancel Job
@@ -426,6 +412,7 @@ export default function JobsPage() {
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() =>
+                                canChange() &&
                                 setPayingJob({
                                   id: job.id,
                                   scheduled_date: job.scheduled_date,
@@ -442,7 +429,7 @@ export default function JobsPage() {
                         {job.paid_at && (
                           <DropdownMenuItem
                             onClick={() =>
-                              markUnpaid.mutate({ id: job.id, date: job.scheduled_date })
+                              canChange() && markUnpaid.mutate({ id: job.id, date: job.scheduled_date })
                             }
                           >
                             <Undo2 className="w-4 h-4 mr-2 text-gray-500" />
@@ -456,13 +443,7 @@ export default function JobsPage() {
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem
-                          onClick={() =>
-                            updateStatus.mutate({
-                              id: job.id,
-                              status: "pending",
-                              date: job.scheduled_date,
-                            })
-                          }
+                          onClick={() => setStatus(job, "pending")}
                         >
                           <RotateCcw className="w-4 h-4 mr-2 text-blue-600" />
                           Reopen Job
@@ -471,13 +452,13 @@ export default function JobsPage() {
                     )}
                     <DropdownMenuSeparator />
                     {job.series_id && (
-                      <DropdownMenuItem onClick={() => setStoppingJob(job)}>
+                      <DropdownMenuItem onClick={() => canChange() && setStoppingJob(job)}>
                         <CalendarX className="w-4 h-4 mr-2 text-gray-500" />
                         Stop repeating from here
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem
-                      onClick={() => setDeletingJob(job)}
+                      onClick={() => canChange() && setDeletingJob(job)}
                       className="text-red-600 focus:text-red-600"
                     >
                       <Trash2 className="w-4 h-4 mr-2" />
@@ -495,7 +476,7 @@ export default function JobsPage() {
         )}
 
         <JobFormSheet
-          open={formOpen}
+          open={formOpen && !isReadOnly}
           onOpenChange={setFormOpen}
           job={editingJob}
           defaultDate={selectedDate}

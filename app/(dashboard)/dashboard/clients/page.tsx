@@ -38,6 +38,7 @@ import {
   useDeleteClient,
   type Client,
 } from "@/lib/queries/clients";
+import { useCanChange, useIsReadOnly } from "@/components/dashboard/plan-gate";
 import { ClientFormSheet } from "@/components/dashboard/clients/client-form-sheet";
 import { ClientImportDialog } from "@/components/dashboard/clients/client-import-dialog";
 import Link from "next/link";
@@ -68,6 +69,8 @@ const SERVICE_TYPE_COLORS: Record<string, string> = {
 export default function ClientsPage() {
   const { data: clients, isLoading } = useClients();
   const deleteClient = useDeleteClient();
+  const canChange = useCanChange();
+  const isReadOnly = useIsReadOnly();
   const { data: stats } = useClientVisitStats();
   const { data: pastVisits } = usePastVisits();
   const today = format(new Date(), "yyyy-MM-dd");
@@ -108,11 +111,13 @@ export default function ClientsPage() {
   }, [clients, search]);
 
   const openAddSheet = () => {
+    if (!canChange()) return;
     setEditingClient(null);
     setFormOpen(true);
   };
 
   const openEditSheet = (client: Client) => {
+    if (!canChange()) return;
     setEditingClient(client);
     setFormOpen(true);
   };
@@ -136,7 +141,7 @@ export default function ClientsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setImportOpen(true)}>
+            <Button variant="outline" onClick={() => canChange() && setImportOpen(true)}>
               <FileSpreadsheet className="w-4 h-4 mr-1.5" />
               Import CSV
             </Button>
@@ -190,7 +195,7 @@ export default function ClientsPage() {
               <Plus className="w-4 h-4 mr-1.5" />
               Add Client
             </Button>
-            <Button variant="outline" className="ml-2" onClick={() => setImportOpen(true)}>
+            <Button variant="outline" className="ml-2" onClick={() => canChange() && setImportOpen(true)}>
               <FileSpreadsheet className="w-4 h-4 mr-1.5" />
               Import existing clients
             </Button>
@@ -296,7 +301,7 @@ export default function ClientsPage() {
                         Edit
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        onClick={() => setDeletingClient(client)}
+                        onClick={() => canChange() && setDeletingClient(client)}
                         className="text-red-600 focus:text-red-600"
                       >
                         <Trash2 className="w-4 h-4 mr-2" />
@@ -311,7 +316,7 @@ export default function ClientsPage() {
         )}
 
         <ClientFormSheet
-          open={formOpen}
+          open={formOpen && !isReadOnly}
           onOpenChange={setFormOpen}
           client={editingClient}
         />

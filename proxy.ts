@@ -36,22 +36,15 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Keep billing settings reachable so users can resolve account issues.
+  // A trial or plan that has ended doesn't close these pages: people can look at
+  // their data, and the database refuses changes. Only an account we can't read
+  // is sent to Settings, which stays reachable to sort it out.
   if (
     userId &&
     isPath(path, '/dashboard') &&
     !isPath(path, '/dashboard/settings')
   ) {
     const access = await getSubscriptionAccess(supabase, userId)
-
-    if (access.status === 'blocked') {
-      // Settings says which page didn't open. /dashboard itself names none:
-      // that is where signing in leads.
-      const from = path.split('/')[2]
-      return NextResponse.redirect(
-        new URL(`/dashboard/settings?upgrade=true${from ? `&from=${encodeURIComponent(from)}` : ''}`, request.url),
-      )
-    }
 
     if (access.status === 'unavailable') {
       return NextResponse.redirect(

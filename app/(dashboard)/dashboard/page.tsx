@@ -26,6 +26,7 @@ import { RebookingCard } from "@/components/dashboard/rebooking-card";
 import { RemindersCard } from "@/components/dashboard/reminders-card";
 import { UnpaidCard } from "@/components/dashboard/payments/unpaid-card";
 import { PastVisitsCard } from "@/components/dashboard/past-visits-card";
+import { useFormLink } from "@/components/dashboard/plan-gate";
 import { trialDaysLeft } from "@/lib/plan-notice";
 
 function getGreeting(): string {
@@ -37,6 +38,7 @@ function getGreeting(): string {
 
 export default function DashboardPage() {
   const { data, isLoading } = useDashboardStats();
+  const formLink = useFormLink();
   // The cards below show once the day's numbers are in. Their data is asked for
   // now, so they come with the numbers and not one after another.
   useRebookingSuggestions();
@@ -84,13 +86,13 @@ export default function DashboardPage() {
             {!isGettingStarted && (
               <>
                 <Button variant="outline" asChild>
-                  <Link href="/dashboard/clients?new=true">
+                  <Link href="/dashboard/clients?new=true" onClick={formLink}>
                     <UserPlus className="h-4 w-4" />
                     Add Client
                   </Link>
                 </Button>
                 <Button asChild>
-                  <Link href="/dashboard/jobs?new=true">
+                  <Link href="/dashboard/jobs?new=true" onClick={formLink}>
                     <Plus className="h-4 w-4" />
                     Add Job
                   </Link>
@@ -126,6 +128,7 @@ export default function DashboardPage() {
 
 /** Shown until there is a client and a job. */
 function GettingStarted({ data }: { data: DashboardStats }) {
+  const formLink = useFormLink();
   const hasClients = data.activeClients > 0;
   const steps = [
     { label: "Add a client", complete: hasClients },
@@ -145,7 +148,10 @@ function GettingStarted({ data }: { data: DashboardStats }) {
             </p>
           </div>
           <Button asChild className="shrink-0">
-            <Link href={hasClients ? "/dashboard/jobs?new=true" : "/dashboard/clients?new=true"}>
+            <Link
+              href={hasClients ? "/dashboard/jobs?new=true" : "/dashboard/clients?new=true"}
+              onClick={formLink}
+            >
               {hasClients ? "Schedule your first job" : "Add your first client"}
               <ChevronRight className="h-4 w-4" />
             </Link>
@@ -240,6 +246,7 @@ function DayNumbers({ data, isLoading }: { data?: DashboardStats; isLoading: boo
 
 /** Today drawn as a route: the stops still to do, joined by a line. */
 function TodayCard({ data, isLoading }: { data?: DashboardStats; isLoading: boolean }) {
+  const formLink = useFormLink();
   const stops = data?.upcomingJobs ?? [];
   const jobsToday = data?.jobsToday ?? 0;
   const completed = data?.completedToday ?? 0;
@@ -267,7 +274,7 @@ function TodayCard({ data, isLoading }: { data?: DashboardStats; isLoading: bool
             <Briefcase className="mx-auto mb-3 h-8 w-8 text-gray-300" aria-hidden="true" />
             <p className="mb-4 text-sm text-gray-600">No jobs today</p>
             <Button variant="outline" asChild>
-              <Link href="/dashboard/jobs?new=true">
+              <Link href="/dashboard/jobs?new=true" onClick={formLink}>
                 <Plus className="h-4 w-4" />
                 Add a job for today
               </Link>

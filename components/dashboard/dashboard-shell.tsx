@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { MapPin, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -18,6 +19,7 @@ import { BottomNav } from "./bottom-nav";
 import { SidebarNav } from "./sidebar-nav";
 import { TextDialog } from "./text-dialog";
 import { NewVersionBanner } from "./new-version-banner";
+import { PlanGate } from "./plan-gate";
 import { closedNotice, trialDaysLeft, trialEndsLabel, type Plan } from "@/lib/plan-notice";
 import { NoSignalBanner } from "./no-signal-banner";
 import { createClient } from "@/lib/supabase/client";
@@ -45,7 +47,8 @@ export function DashboardShell({
   const { isSidebarOpen, toggleSidebar } = useUIStore();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const isClosed = closedNotice(profile) !== null;
+  const pathname = usePathname();
+  const closed = closedNotice(profile);
   const daysLeft = trialDaysLeft(profile, profile.timezone ?? undefined);
 
   const initials = profile.full_name
@@ -76,7 +79,7 @@ export function DashboardShell({
         </div>
 
         <div className="flex-1 py-4 overflow-y-auto">
-          <SidebarNav isClosed={isClosed} collapsed={!isSidebarOpen} />
+          <SidebarNav collapsed={!isSidebarOpen} />
         </div>
 
         <div className="px-3 pb-2">
@@ -120,7 +123,7 @@ export function DashboardShell({
                 <span className="font-bold text-gray-900">Routemaster</span>
               </div>
               <div className="py-4">
-                <SidebarNav isClosed={isClosed} onNavigate={() => setMobileNavOpen(false)} />
+                <SidebarNav onNavigate={() => setMobileNavOpen(false)} />
               </div>
             </SheetContent>
           </Sheet>
@@ -194,16 +197,25 @@ export function DashboardShell({
           )}
           {daysLeft !== null && daysLeft <= TRIAL_REMINDER_DAYS && (
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-300 bg-amber-100 px-4 py-2.5 text-center text-sm text-amber-950">
-              <span>{trialEndsLabel(daysLeft)}. Choose a plan to keep your clients, jobs and routes open.</span>
+              <span>{trialEndsLabel(daysLeft)}. Choose a plan to keep adding and planning visits.</span>
               <Link href="/dashboard/settings#billing" className="font-semibold underline hover:no-underline">
                 See plans
               </Link>
             </div>
           )}
-          {children}
+          {/* Settings has the reason and the plans at the top. */}
+          {closed && pathname !== "/dashboard/settings" && (
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-blue-200 bg-blue-50 px-4 py-2.5 text-center text-sm text-blue-950">
+              <span>{closed.title}. You can look at everything, but not change it.</span>
+              <Link href="/dashboard/settings?upgrade=true" className="font-semibold underline hover:no-underline">
+                {profile.subscription_status === "unpaid" ? "Update card" : "See plans"}
+              </Link>
+            </div>
+          )}
+          <PlanGate plan={profile}>{children}</PlanGate>
         </main>
         <TextDialog />
-        <BottomNav isClosed={isClosed} onMore={() => setMobileNavOpen(true)} />
+        <BottomNav onMore={() => setMobileNavOpen(true)} />
       </div>
     </div>
   );

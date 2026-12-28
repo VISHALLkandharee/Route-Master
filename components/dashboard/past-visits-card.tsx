@@ -6,6 +6,7 @@ import { CalendarCheck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { usePastVisits, useSettlePastVisits } from "@/lib/queries/jobs";
+import { useCanChange } from "@/components/dashboard/plan-gate";
 
 const COLLAPSED_COUNT = 5;
 
@@ -16,6 +17,7 @@ const COLLAPSED_COUNT = 5;
 export function PastVisitsCard() {
   const { data: visits, isError } = usePastVisits();
   const settle = useSettlePastVisits();
+  const canChange = useCanChange();
   const [expanded, setExpanded] = useState(false);
 
   if (isError || !visits || visits.length === 0) return null;
@@ -43,7 +45,7 @@ export function PastVisitsCard() {
               size="sm"
               variant="outline"
               disabled={settle.isPending}
-              onClick={() => settle.mutate({ visits: shown, happened: true })}
+              onClick={() => canChange() && settle.mutate({ visits: shown, happened: true })}
             >
               All {shown.length} happened
             </Button>
@@ -63,14 +65,14 @@ export function PastVisitsCard() {
                   size="sm"
                   variant="outline"
                   disabled={settle.isPending}
-                  onClick={() => settle.mutate({ visits: [visit], happened: false })}
+                  onClick={() => canChange() && settle.mutate({ visits: [visit], happened: false })}
                 >
                   {isSaving(visit.id, false) ? "Saving…" : "No-show"}
                 </Button>
                 <Button
                   size="sm"
                   disabled={settle.isPending}
-                  onClick={() => settle.mutate({ visits: [visit], happened: true })}
+                  onClick={() => canChange() && settle.mutate({ visits: [visit], happened: true })}
                 >
                   {isSaving(visit.id, true) ? "Saving…" : "Yes, done"}
                 </Button>

@@ -54,6 +54,7 @@ import { LogUsageSheet } from "@/components/dashboard/supplies/log-usage-sheet";
 import { useSupplyLogs } from "@/lib/queries/supplies";
 import { History } from "lucide-react";
 import { format } from "date-fns";
+import { useCanChange } from "@/components/dashboard/plan-gate";
 import { PageTransition } from "@/components/dashboard/page-transition";
 const UNIT_SHORT: Record<string, string> = {
   ml: "ml",
@@ -69,6 +70,7 @@ const UNIT_SHORT: Record<string, string> = {
 export default function SuppliesPage() {
   const { data: supplies, isLoading } = useSupplies();
   const deleteSupply = useDeleteSupply();
+  const canChange = useCanChange();
 
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -91,11 +93,13 @@ export default function SuppliesPage() {
   }, [supplies, search]);
 
   const openAdd = () => {
+    if (!canChange()) return;
     setEditingSupply(null);
     setFormOpen(true);
   };
 
   const openEdit = (supply: Supply) => {
+    if (!canChange()) return;
     setEditingSupply(supply);
     setFormOpen(true);
   };
@@ -119,7 +123,7 @@ export default function SuppliesPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setLogUsageOpen(true)}>
+            <Button variant="outline" onClick={() => canChange() && setLogUsageOpen(true)}>
               <ClipboardList className="w-4 h-4 mr-1.5" />
               Log Usage
             </Button>
@@ -306,14 +310,14 @@ export default function SuppliesPage() {
                         Edit
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        onClick={() => setRestockSupply(supply)}
+                        onClick={() => canChange() && setRestockSupply(supply)}
                       >
                         <RefreshCw className="w-4 h-4 mr-2" />
                         Restock
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        onClick={() => setDeletingSupply(supply)}
+                        onClick={() => canChange() && setDeletingSupply(supply)}
                         className="text-red-600 focus:text-red-600"
                       >
                         <Trash2 className="w-4 h-4 mr-2" />
