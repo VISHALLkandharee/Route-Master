@@ -44,7 +44,6 @@ export function SidebarNav({ collapsed, onNavigate }: SidebarNavProps) {
           <Link
             key={item.href}
             href={item.href}
-            prefetch
             onClick={(e) => {
               if (isActive) {
                 e.preventDefault();

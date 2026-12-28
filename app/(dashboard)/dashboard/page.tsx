@@ -88,13 +88,13 @@ export default function DashboardPage() {
             {!isGettingStarted && (
               <>
                 <Button variant="outline" asChild>
-                  <Link href="/dashboard/clients?new=true" prefetch>
+                  <Link href="/dashboard/clients?new=true">
                     <UserPlus className="h-4 w-4" />
                     Add Client
                   </Link>
                 </Button>
                 <Button asChild>
-                  <Link href="/dashboard/jobs?new=true" prefetch>
+                  <Link href="/dashboard/jobs?new=true">
                     <Plus className="h-4 w-4" />
                     Add Job
                   </Link>
@@ -271,7 +271,7 @@ function TodayCard({ data, isLoading }: { data?: DashboardStats; isLoading: bool
             <Briefcase className="mx-auto mb-3 h-8 w-8 text-gray-300" aria-hidden="true" />
             <p className="mb-4 text-sm text-gray-600">No jobs today</p>
             <Button variant="outline" asChild>
-              <Link href="/dashboard/jobs?new=true" prefetch>
+              <Link href="/dashboard/jobs?new=true">
                 <Plus className="h-4 w-4" />
                 Add a job for today
               </Link>
