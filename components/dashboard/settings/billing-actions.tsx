@@ -46,7 +46,13 @@ async function requestStripeUrl(destination: Destination): Promise<string> {
   return data.url;
 }
 
-export function BillingActions({ status }: { status: string | undefined }) {
+interface BillingActionsProps {
+  status: string | undefined;
+  /** Off where the page already says how the plan stands. */
+  showStatus?: boolean;
+}
+
+export function BillingActions({ status, showStatus = true }: BillingActionsProps) {
   const [opening, setOpening] = useState<Destination | null>(null);
 
   const open = async (destination: Destination) => {
@@ -101,14 +107,14 @@ export function BillingActions({ status }: { status: string | undefined }) {
   if (action === "fix_payment") {
     return (
       <div className="space-y-4">
-        <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-          <p className="text-sm font-semibold text-red-800">Payment failed</p>
-          <p className="text-xs text-red-600 mt-0.5">
-            {status === "unpaid"
-              ? "Your access is paused. Update your card and pay the open invoice to turn it back on."
-              : "Update your card to keep your access. Your plan stays the same."}
-          </p>
-        </div>
+        {showStatus && (
+          <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+            <p className="text-sm font-semibold text-red-800">Payment failed</p>
+            <p className="text-xs text-red-600 mt-0.5">
+              Update your card to keep your access. Your plan stays the same.
+            </p>
+          </div>
+        )}
         <Button
           className="w-full"
           disabled={opening !== null}
@@ -122,14 +128,14 @@ export function BillingActions({ status }: { status: string | undefined }) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
-        <p className="text-sm font-semibold text-amber-800">
-          {status === "cancelled" ? "Subscription Cancelled" : "Free Trial"}
-        </p>
-        <p className="text-xs text-amber-600 mt-0.5">
-          Upgrade to keep access to all features
-        </p>
-      </div>
+      {showStatus && (
+        <div className="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
+          <p className="text-sm font-semibold text-amber-800">Free Trial</p>
+          <p className="text-xs text-amber-600 mt-0.5">
+            Upgrade to keep access to all features
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <div className="border border-gray-200 rounded-xl p-4 text-center">

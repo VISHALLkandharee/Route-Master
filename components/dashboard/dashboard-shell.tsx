@@ -19,6 +19,7 @@ import { BottomNav } from "./bottom-nav";
 import { SidebarNav } from "./sidebar-nav";
 import { TextDialog } from "./text-dialog";
 import { NewVersionBanner } from "./new-version-banner";
+import { closedNotice, trialDaysLeft, trialEndsLabel, type Plan } from "@/lib/plan-notice";
 import { NoSignalBanner } from "./no-signal-banner";
 import { createClient } from "@/lib/supabase/client";
 import { useUIStore } from "@/lib/store/ui-store";
@@ -26,24 +27,29 @@ import { clearOfflineDay } from "@/lib/offline-day";
 import { toast } from "sonner";
 
 interface DashboardShellProps {
-  profile: {
+  profile: Plan & {
     full_name: string;
     business_name: string | null;
     avatar_url: string | null;
+    timezone: string | null;
   };
   children: React.ReactNode;
-  showPastDueBanner?: boolean;
 }
+
+/** From this many days before the end, every page says when the trial ends. */
+const TRIAL_REMINDER_DAYS = 3;
 
 export function DashboardShell({
   profile,
   children,
-  showPastDueBanner,
 }: DashboardShellProps) {
   const router = useRouter();
   const supabase = createClient();
   const { isSidebarOpen, toggleSidebar } = useUIStore();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const isClosed = closedNotice(profile) !== null;
+  const daysLeft = trialDaysLeft(profile, profile.timezone ?? undefined);
 
   const initials = profile.full_name
     .split(" ")
@@ -84,7 +90,7 @@ export function DashboardShell({
         </div>
 
         <div className="flex-1 py-4 overflow-y-auto">
-          <SidebarNav collapsed={!isSidebarOpen} />
+          <SidebarNav isClosed={isClosed} collapsed={!isSidebarOpen} />
         </div>
 
         <div className="px-3 pb-2">
@@ -128,7 +134,7 @@ export function DashboardShell({
                 <span className="font-bold text-gray-900">Routemaster</span>
               </div>
               <div className="py-4">
-                <SidebarNav onNavigate={() => setMobileNavOpen(false)} />
+                <SidebarNav isClosed={isClosed} onNavigate={() => setMobileNavOpen(false)} />
               </div>
             </SheetContent>
           </Sheet>
@@ -186,24 +192,32 @@ export function DashboardShell({
         <main className="flex-1 bg-gray-50 pb-20 md:pb-0">
           <NoSignalBanner />
           <NewVersionBanner />
-          {showPastDueBanner && (
+          {profile.subscription_status === "past_due" && (
             <div className="bg-red-600 text-white text-sm text-center py-2.5 px-4 flex items-center justify-center gap-3">
               <span>
                 Your payment failed. Please update your payment method to keep
                 access.
               </span>
-              <a
-                href="/dashboard/settings"
+              <Link
+                href="/dashboard/settings#billing"
                 className="underline font-semibold hover:no-underline"
               >
                 Update billing
-              </a>
+              </Link>
+            </div>
+          )}
+          {daysLeft !== null && daysLeft <= TRIAL_REMINDER_DAYS && (
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-300 bg-amber-100 px-4 py-2.5 text-center text-sm text-amber-950">
+              <span>{trialEndsLabel(daysLeft)}. Choose a plan to keep your clients, jobs and routes open.</span>
+              <Link href="/dashboard/settings#billing" className="font-semibold underline hover:no-underline">
+                See plans
+              </Link>
             </div>
           )}
           {children}
         </main>
         <TextDialog />
-        <BottomNav onMore={() => setMobileNavOpen(true)} />
+        <BottomNav isClosed={isClosed} onMore={() => setMobileNavOpen(true)} />
       </div>
     </div>
   );

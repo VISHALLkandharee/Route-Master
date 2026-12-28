@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   useProfile,
+  useRefreshPlanWhile,
   useUpdateProfile,
   useUpdateNotificationPreferences,
 } from "@/lib/queries/profile";
@@ -49,7 +50,9 @@ import { PageTransition } from "@/components/dashboard/page-transition";
 import { PaymentSettingsForm } from "@/components/dashboard/settings/payment-settings-form";
 import { BillingActions } from "@/components/dashboard/settings/billing-actions";
 import { timezoneOptions } from "@/lib/timezones";
+import { ClosedNotice, ConfirmingPayment } from "@/components/dashboard/settings/closed-notice";
 import { billingAction } from "@/lib/billing";
+import { closedNotice } from "@/lib/plan-notice";
 
 // ─── Schema ───────────────────────────────────────────────────
 
@@ -205,10 +208,13 @@ function SettingsPageContent() {
   const updateNotifications = useUpdateNotificationPreferences();
 
   const searchParams = useSearchParams();
-  const showUpgradePrompt = searchParams.get("upgrade") === "true";
-  const needsPaymentFix = billingAction(profile?.subscription_status) === "fix_payment";
-  const wasCancelled = profile?.subscription_status === "cancelled";
-  const showAccessUnavailable = searchParams.get("billing") === "unavailable";
+  const billingResult = searchParams.get("billing");
+  const showAccessUnavailable = billingResult === "unavailable";
+  const isClosed = !!profile && closedNotice(profile) !== null;
+  const hasPaidPlan = billingAction(profile?.subscription_status) === "manage";
+  const isConfirming = billingResult === "success" && !!profile && !hasPaidPlan;
+  const isConfirmed = billingResult === "success" && hasPaidPlan;
+  const confirmingIsLate = useRefreshPlanWhile(isConfirming);
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -317,27 +323,22 @@ function SettingsPageContent() {
             </p>
           </motion.div>
         )}
-        {showUpgradePrompt && profile && (
-          <motion.div
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3"
-          >
-            <div className="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center flex-shrink-0">
-              <ShieldAlert className="w-4 h-4 text-red-600" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-red-800">
-                {needsPaymentFix ? "Your payment failed" : wasCancelled ? "Your subscription has ended" : "Your trial has expired"}
-              </p>
-              <p className="text-xs text-red-600 mt-0.5">
-                {needsPaymentFix
-                  ? "Update your card below to continue using Routemaster"
-                  : "Upgrade below to continue using Routemaster"}
-              </p>
-            </div>
-          </motion.div>
+        {billingResult === "cancelled" && (
+          <p role="status" className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-700">
+            You left the payment page. You haven&apos;t been charged.
+          </p>
         )}
+        {isConfirming && <ConfirmingPayment isLate={confirmingIsLate} />}
+        {isConfirmed && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 p-4">
+            <p className="text-sm font-semibold text-green-900">You&apos;re all set. Your plan is active.</p>
+            <Button size="sm" asChild>
+              {/* A full load: this tab may still hold "send them to Settings" for it. */}
+              <a href="/dashboard">Go to dashboard</a>
+            </Button>
+          </div>
+        )}
+        {isClosed && !isConfirming && <ClosedNotice plan={profile} from={searchParams.get("from")} />}
 
         {/* Header */}
         <motion.div
@@ -694,8 +695,9 @@ function SettingsPageContent() {
             </CardContent>
           </Card>
 
-          {/* Subscription */}
-          <Card>
+          {/* Subscription. While the app is closed this is at the top. */}
+          {!isClosed && !isConfirming && (
+          <Card id="billing" className="scroll-mt-28">
             <CardContent className="p-6">
               <SectionHeading
                 icon={<ShieldAlert className="w-4 h-4" />}
@@ -710,6 +712,7 @@ function SettingsPageContent() {
               )}
             </CardContent>
           </Card>
+          )}
 
           {/* Danger zone */}
           <Card className="border-red-100 bg-red-50/30">
