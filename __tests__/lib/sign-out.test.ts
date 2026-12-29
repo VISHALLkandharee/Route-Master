@@ -9,6 +9,7 @@ const replace = jest.fn()
 const listeners: Record<string, (event: { persisted: boolean }) => void> = {}
 
 beforeEach(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://abc.supabase.co'
   jest.clearAllMocks()
   Object.assign(globalThis, {
     window: {
@@ -66,7 +67,8 @@ describe('leaveWhenSignedOut', () => {
     document.cookie = 'theme=light; sb-abc-auth-token.0=x'
     listeners.pageshow({ persisted: true })
     expect(replace).not.toHaveBeenCalled()
-    document.cookie = 'sb-abc-auth-token-code-verifier=x'
+    // Left behind by a Supabase project the app has moved away from.
+    document.cookie = 'sb-abc-auth-token-code-verifier=x; sb-old-auth-token.0=x'
     listeners.pageshow({ persisted: false })
     expect(replace).not.toHaveBeenCalled()
     listeners.pageshow({ persisted: true })
