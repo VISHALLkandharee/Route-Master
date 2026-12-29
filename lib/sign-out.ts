@@ -14,7 +14,14 @@ function goToLogin() {
   window.location.replace('/login')
 }
 
-const hasSession = () => /(^|; )sb-[^=]*-auth-token(\.\d+)?=/.test(document.cookie)
+/**
+ * Only this project's cookie counts: after a move to another Supabase project,
+ * the old project's cookie can stay in the browser, and nobody is signed in by it.
+ */
+function hasSession(): boolean {
+  const project = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0]
+  return new RegExp(`(^|; )sb-${project}-auth-token(\\.\\d+)?=`).test(document.cookie)
+}
 
 /** Signs out on this device only. Returns false when it couldn't, and says so. */
 export async function signOut(supabase: BrowserClient): Promise<boolean> {
