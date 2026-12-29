@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import stripe from '@/lib/stripe'
 import { getAppUrl } from '@/lib/app-url'
 import { hasOpenSubscription } from '@/lib/billing'
+import { closeOpenCheckouts, listSubscriptions } from '@/lib/stripe-customer'
 
 const CHECKOUT_FAILED = 'Could not start checkout. You have not been charged. Please try again.'
 
@@ -75,19 +76,19 @@ async function startCheckout(
   let customerId = profile.stripe_customer_id
 
   if (customerId) {
+    await closeOpenCheckouts(customerId)
     // Ask Stripe, not our copy, so a late webhook can't lead to paying twice.
-    const existing = await stripe.subscriptions.list({
-      customer: customerId,
-      status: 'all',
-      limit: 100,
-    })
-    if (hasOpenSubscription(existing.data)) {
+    const existing = await listSubscriptions(customerId)
+    if (!existing) customerId = null // Stripe has no such customer: make a new one.
+    if (existing && hasOpenSubscription(existing)) {
       return NextResponse.json(
         { error: 'You already have a subscription. Refresh this page to manage it, and contact support if you still see Upgrade.' },
         { status: 409 },
       )
     }
-  } else {
+  }
+
+  if (!customerId) {
     const customer = await stripe.customers.create({
       email: profile.email,
       name: profile.full_name,

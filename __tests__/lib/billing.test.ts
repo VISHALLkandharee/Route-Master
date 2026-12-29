@@ -1,4 +1,4 @@
-import { billingAction, hasOpenSubscription } from '@/lib/billing'
+import { billingAction, hasOpenSubscription, strongestStatus } from '@/lib/billing'
 
 describe('billingAction', () => {
   it.each([
@@ -24,5 +24,19 @@ describe('hasOpenSubscription', () => {
   it('allows checkout when every earlier subscription ended', () => {
     expect(hasOpenSubscription([])).toBe(false)
     expect(hasOpenSubscription([{ status: 'canceled' }, { status: 'incomplete_expired' }, { status: 'incomplete' }])).toBe(false)
+  })
+})
+
+describe('strongestStatus', () => {
+  it.each([
+    [['cancelled', 'active'], 'active'],
+    [['active', 'cancelled'], 'active'],
+    [['cancelled', 'past_due'], 'past_due'],
+    [['incomplete', 'cancelled'], 'incomplete'],
+    [['cancelled', 'unpaid'], 'unpaid'],
+    [['cancelled'], 'cancelled'],
+    [[], null],
+  ])('picks from %j', (statuses, expected) => {
+    expect(strongestStatus(statuses)).toBe(expected)
   })
 })

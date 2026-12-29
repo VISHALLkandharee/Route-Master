@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createClient as createAdmin } from '@supabase/supabase-js'
 import stripe from '@/lib/stripe'
+import { closeOpenCheckouts, listSubscriptions } from '@/lib/stripe-customer'
 
 const supabaseAdmin = createAdmin(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -34,12 +35,9 @@ export async function DELETE() {
   // a customer who can no longer sign in to cancel.
   if (profile?.stripe_customer_id) {
     try {
-      const subscriptions = await stripe.subscriptions.list({
-        customer: profile.stripe_customer_id,
-        status: 'all',
-        limit: 100,
-      })
-      for (const subscription of subscriptions.data) {
+      await closeOpenCheckouts(profile.stripe_customer_id)
+      const subscriptions = (await listSubscriptions(profile.stripe_customer_id)) ?? []
+      for (const subscription of subscriptions) {
         if (!ENDED_STATUSES.has(subscription.status)) {
           await stripe.subscriptions.cancel(subscription.id)
         }
