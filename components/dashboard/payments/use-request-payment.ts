@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { useTextClient } from "@/components/dashboard/use-text-client";
+import { useCanChange } from "@/components/dashboard/plan-gate";
 import { useProfile } from "@/lib/queries/profile";
 import { useRecordPaymentRequest, type PayableJob } from "@/lib/queries/payments";
 import { paymentLinks, paymentNote, paymentRequestMessage } from "@/lib/payments";
@@ -18,9 +19,11 @@ export function useRequestPayment() {
   const { data: profile } = useProfile();
   const record = useRecordPaymentRequest();
   const router = useRouter();
+  const canChange = useCanChange();
   const textClient = useTextClient();
 
   return (job: PayableJob) => {
+    if (!canChange()) return;
     if (!profile) {
       toast.error("Your details are still loading. Try again in a moment.");
       return;

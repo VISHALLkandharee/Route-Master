@@ -16,6 +16,7 @@ import { useProfile } from "@/lib/queries/profile";
 import { LastVisitDialog } from "@/components/dashboard/clients/last-visit-dialog";
 import { useTextClient } from "@/components/dashboard/use-text-client";
 import { trackGoal } from "@/lib/analytics";
+import { useCanChange, useFormLink } from "@/components/dashboard/plan-gate";
 
 /**
  * Clients who are due again and have nothing booked: the cheapest new
@@ -25,6 +26,8 @@ export function RebookingCard() {
   const { data, isLoading, isError } = useRebookingSuggestions();
   const { data: profile } = useProfile();
   const textClient = useTextClient();
+  const canChange = useCanChange();
+  const formLink = useFormLink();
   // Kept while the list is open: it shrinks as soon as the dates are saved.
   const [askingAbout, setAskingAbout] = useState<{ id: string; full_name: string }[]>([]);
   const unknown = data?.withoutLastVisit ?? [];
@@ -89,6 +92,7 @@ export function RebookingCard() {
                         size="sm"
                         variant="outline"
                         onClick={() =>
+                          canChange() &&
                           textClient({
                             clientName: s.client.full_name,
                             phone: s.client.phone,
@@ -102,7 +106,7 @@ export function RebookingCard() {
                       </Button>
                     )}
                     <Button size="sm" asChild>
-                      <Link href={`/dashboard/jobs?client=${s.client.id}`}>
+                      <Link href={`/dashboard/jobs?client=${s.client.id}`} onClick={formLink}>
                         <CalendarPlus className="w-3.5 h-3.5 mr-1" />
                         Book
                       </Link>
@@ -120,7 +124,7 @@ export function RebookingCard() {
               {unknown.length} client{unknown.length === 1 ? " has" : "s have"} no last visit yet, so we
               can’t tell when {unknown.length === 1 ? "they’re" : "each one is"} due.
             </p>
-            <Button size="sm" variant="outline" onClick={() => setAskingAbout(unknown)}>
+            <Button size="sm" variant="outline" onClick={() => canChange() && setAskingAbout(unknown)}>
               Add last visits
             </Button>
           </div>

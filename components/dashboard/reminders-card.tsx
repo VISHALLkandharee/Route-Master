@@ -12,6 +12,7 @@ import { petsForVisit } from "@/lib/pets";
 import { useProfile } from "@/lib/queries/profile";
 import { useMarkReminded, useTomorrowVisits, type TomorrowVisit } from "@/lib/queries/reminders";
 import { reminderMessage } from "@/lib/reminders";
+import { useCanChange } from "@/components/dashboard/plan-gate";
 
 /**
  * Tomorrow's clients, to remind one by one from the groomer's own phone.
@@ -65,6 +66,7 @@ function ReminderRow({
   onReminded: (reminded: boolean) => void;
 }) {
   const textClient = useTextClient();
+  const canChange = useCanChange();
   const client = visit.client;
   const name = client?.full_name ?? visit.title;
   const petNames = petsForVisit(client?.pets, visit.pet_ids).map((pet) => pet.name);
@@ -73,6 +75,10 @@ function ReminderRow({
   const canReach = !!callHref && client?.preferred_contact !== "none";
   // On a computer a call link does nothing, so the groomer dials and says so.
   const onComputer = !opensTexts(navigator);
+  const callOrMark = (event: React.MouseEvent) => {
+    if (canChange()) onReminded(true);
+    else event.preventDefault();
+  };
   const isReminded = !!(visit.reminder_texted_at || visit.reminder_emailed_at);
 
   return (
@@ -96,7 +102,7 @@ function ReminderRow({
                 variant="outline"
                 className="ml-0.5 h-8 text-gray-900 md:h-7"
                 aria-label={`Undo reminded for ${name}`}
-                onClick={() => onReminded(false)}
+                onClick={() => canChange() && onReminded(false)}
               >
                 <Undo2 aria-hidden="true" />
                 Undo
@@ -107,7 +113,7 @@ function ReminderRow({
       </div>
       {client && canReach && !disabled ? (
         callFirst ? (
-          <Button size="sm" variant={isReminded ? "outline" : "default"} asChild={!onComputer} onClick={() => onReminded(true)}>
+          <Button size="sm" variant={isReminded ? "outline" : "default"} asChild={!onComputer} onClick={callOrMark}>
             {onComputer ? (
               "Mark as called"
             ) : (
@@ -123,6 +129,7 @@ function ReminderRow({
             variant={isReminded ? "outline" : "default"}
             aria-label={`Text ${name}`}
             onClick={() =>
+              canChange() &&
               textClient({
                 clientName: name,
                 phone: client.phone,

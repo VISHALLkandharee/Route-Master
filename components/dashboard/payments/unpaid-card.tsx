@@ -15,6 +15,7 @@ import {
   type MarkPaidTarget,
 } from "@/components/dashboard/payments/mark-paid-dialog";
 import { PriceDialog } from "@/components/dashboard/payments/price-dialog";
+import { useCanChange } from "@/components/dashboard/plan-gate";
 
 const COLLAPSED_COUNT = 5;
 
@@ -26,6 +27,7 @@ export function UnpaidCard() {
   const { data: jobs, isError } = useUnpaidJobs();
   const { data: profile } = useProfile();
   const requestPayment = useRequestPayment();
+  const canChange = useCanChange();
   const undoAsked = useUndoPaymentRequest();
   const [expanded, setExpanded] = useState(false);
   const [pricing, setPricing] = useState<UnpaidJob | null>(null);
@@ -87,7 +89,7 @@ export function UnpaidCard() {
                       className="h-8 md:h-7"
                       aria-label={`Undo asked for ${job.client?.full_name ?? job.title}`}
                       disabled={undoAsked.isPending}
-                      onClick={() => undoAsked.mutate({ id: job.id, date: job.scheduled_date })}
+                      onClick={() => canChange() && undoAsked.mutate({ id: job.id, date: job.scheduled_date })}
                     >
                       <Undo2 aria-hidden="true" />
                       Undo
@@ -97,7 +99,7 @@ export function UnpaidCard() {
               </div>
               <div className="flex gap-2 shrink-0">
                 {job.price === null ? (
-                  <Button size="sm" variant="outline" onClick={() => setPricing(job)}>
+                  <Button size="sm" variant="outline" onClick={() => canChange() && setPricing(job)}>
                     <DollarSign className="w-3.5 h-3.5 mr-1" />
                     Add price
                   </Button>
@@ -110,6 +112,7 @@ export function UnpaidCard() {
                 <Button
                   size="sm"
                   onClick={() =>
+                    canChange() &&
                     setPaying({
                       id: job.id,
                       scheduled_date: job.scheduled_date,

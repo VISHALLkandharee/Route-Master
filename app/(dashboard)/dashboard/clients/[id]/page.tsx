@@ -8,6 +8,7 @@ import { ArrowLeft, CalendarPlus, MapPin, MessageSquare, Pencil, Phone } from "l
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCanChange, useFormLink } from "@/components/dashboard/plan-gate";
 import { ClientFormSheet } from "@/components/dashboard/clients/client-form-sheet";
 import { ClientStanding } from "@/components/dashboard/clients/client-standing";
 import { useClientVisitStats } from "@/lib/queries/rebooking";
@@ -40,6 +41,8 @@ export default function ClientPage() {
   const { data: profile } = useProfile();
   const { data: stats } = useClientVisitStats();
   const { data: pastVisits } = usePastVisits();
+  const canChange = useCanChange();
+  const formLink = useFormLink();
   const [editOpen, setEditOpen] = useState(false);
   const textClient = useTextClient();
   const client = clients?.find((item) => item.id === id);
@@ -88,12 +91,12 @@ export default function ClientPage() {
             <ClientStanding standing={standing} />
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setEditOpen(true)}>
+            <Button variant="outline" onClick={() => canChange() && setEditOpen(true)}>
               <Pencil className="mr-1.5 h-4 w-4" />
               Edit
             </Button>
             <Button asChild>
-              <Link href={`/dashboard/jobs?client=${client.id}`}>
+              <Link href={`/dashboard/jobs?client=${client.id}`} onClick={formLink}>
                 <CalendarPlus className="mr-1.5 h-4 w-4" />
                 Book
               </Link>

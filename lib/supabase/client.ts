@@ -1,6 +1,7 @@
 import { createBrowserClient } from '@supabase/ssr'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import { keepOfflineDayOnlyFor } from '@/lib/offline-day'
+import { fetchNoticingPlanEnd } from '@/lib/plan-ended'
 import { reportSignedInUser } from '@/lib/session-user'
 
 let client: ReturnType<typeof createBrowserClient> | null = null
@@ -10,7 +11,8 @@ export function createClient() {
 
   client = createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { global: { fetch: fetchNoticingPlanEnd } },
   )
 
   if (typeof window !== 'undefined') {

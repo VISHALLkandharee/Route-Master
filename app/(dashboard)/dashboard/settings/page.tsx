@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm, Controller, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -318,12 +319,11 @@ function SettingsPageContent() {
           <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-green-200 bg-green-50 p-4">
             <p className="text-sm font-semibold text-green-900">You&apos;re all set. Your plan is active.</p>
             <Button size="sm" asChild>
-              {/* A full load: this tab may still hold "send them to Settings" for it. */}
-              <a href="/dashboard">Go to dashboard</a>
+              <Link href="/dashboard">Go to dashboard</Link>
             </Button>
           </div>
         )}
-        {isClosed && !isConfirming && <ClosedNotice plan={profile} from={searchParams.get("from")} />}
+        {isClosed && !isConfirming && <ClosedNotice plan={profile} />}
 
         {/* Header */}
         <div>
@@ -651,7 +651,7 @@ function SettingsPageContent() {
             </CardContent>
           </Card>
 
-          {/* Subscription. While the app is closed this is at the top. */}
+          {/* Subscription. Once the plan has ended this is at the top. */}
           {!isClosed && !isConfirming && (
           <Card id="billing" className="scroll-mt-28">
             <CardContent className="p-6">

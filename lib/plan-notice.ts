@@ -1,15 +1,15 @@
 import { hasProductAccess } from '@/lib/subscription-access'
 
-/** The parts of a user's row that decide what they can open. */
+/** The parts of a user's row that decide what they can do. */
 export interface Plan {
   subscription_status: string
   trial_ends_at: string | null
 }
 
-const SAVED = 'Everything you added is still saved.'
+const LOOK = 'You can still look at everything you added, but not add or change anything.'
 const PAUSED = 'Reminder emails are paused until then.'
 
-/** Why the app is closed to this person and what opens it. Null when it's open. */
+/** Why this person can only look, and what changes that. Null while their plan is open. */
 export function closedNotice(plan: Plan, now?: number): { title: string; body: string } | null {
   if (hasProductAccess(plan.subscription_status, plan.trial_ends_at, now)) return null
 
@@ -17,22 +17,22 @@ export function closedNotice(plan: Plan, now?: number): { title: string; body: s
     case 'unpaid':
       return {
         title: 'Your access is paused',
-        body: `Your last payment didn't go through. Update your card and pay the open invoice to open your clients, jobs and routes again. ${SAVED} ${PAUSED}`,
+        body: `Your last payment didn't go through. ${LOOK} Update your card and pay the open invoice to carry on. ${PAUSED}`,
       }
     case 'cancelled':
       return {
         title: 'Your subscription has ended',
-        body: `Choose a plan to open your clients, jobs and routes again. ${SAVED} ${PAUSED}`,
+        body: `${LOOK} Choose a plan to carry on. ${PAUSED}`,
       }
     case 'incomplete':
       return {
         title: "Your payment wasn't finished",
-        body: `Your plan hasn't started. Choose a plan and finish the payment to open your clients, jobs and routes. ${SAVED} ${PAUSED}`,
+        body: `Your plan hasn't started. ${LOOK} Choose a plan and finish the payment to carry on. ${PAUSED}`,
       }
     default:
       return {
         title: 'Your free trial has ended',
-        body: `Choose a plan to open your clients, jobs and routes again. ${SAVED} ${PAUSED}`,
+        body: `${LOOK} Choose a plan to carry on. ${PAUSED}`,
       }
   }
 }
