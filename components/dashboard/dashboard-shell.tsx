@@ -21,6 +21,7 @@ import { TextDialog } from "./text-dialog";
 import { NewVersionBanner } from "./new-version-banner";
 import { PlanGate } from "./plan-gate";
 import { closedNotice, trialDaysLeft, trialEndsLabel, type Plan } from "@/lib/plan-notice";
+import { SUPPORT_EMAIL, paymentsOpen } from "@/lib/payments-open";
 import { NoSignalBanner } from "./no-signal-banner";
 import { createClient } from "@/lib/supabase/client";
 import { useUIStore } from "@/lib/store/ui-store";
@@ -197,10 +198,21 @@ export function DashboardShell({
           )}
           {daysLeft !== null && daysLeft <= TRIAL_REMINDER_DAYS && (
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-300 bg-amber-100 px-4 py-2.5 text-center text-sm text-amber-950">
-              <span>{trialEndsLabel(daysLeft)}. Choose a plan to keep adding and planning visits.</span>
-              <Link href="/dashboard/settings#billing" className="font-semibold underline hover:no-underline">
-                See plans
-              </Link>
+              {paymentsOpen() ? (
+                <>
+                  <span>{trialEndsLabel(daysLeft)}. Choose a plan to keep adding and planning visits.</span>
+                  <Link href="/dashboard/settings#billing" className="font-semibold underline hover:no-underline">
+                    See plans
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <span>{trialEndsLabel(daysLeft)}. Paid plans aren&apos;t open yet.</span>
+                  <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold underline hover:no-underline">
+                    Email us
+                  </a>
+                </>
+              )}
             </div>
           )}
           {/* Settings has the reason and the plans at the top. */}

@@ -13,7 +13,6 @@ import {
   X,
   Navigation,
   Zap,
-  Shield,
   RefreshCw,
   CalendarClock,
 } from "lucide-react";
@@ -631,10 +630,6 @@ export default function LandingPage() {
             <p>
               © {new Date().getFullYear()} Routemaster. All rights reserved.
             </p>
-            <div className="flex items-center gap-1 text-gray-500">
-              <Shield className="w-3 h-3" />
-              <span>Secured with Stripe</span>
-            </div>
           </div>
         </div>
       </footer>

@@ -1,4 +1,5 @@
 import { hasProductAccess } from '@/lib/subscription-access'
+import { PLANS_NOT_OPEN, paymentsOpen } from '@/lib/payments-open'
 
 /** The parts of a user's row that decide what they can do. */
 export interface Plan {
@@ -8,6 +9,11 @@ export interface Plan {
 
 const LOOK = 'You can still look at everything you added, but not add or change anything.'
 const PAUSED = 'Reminder emails are paused until then.'
+
+/** The way back in: a plan once checkout is open, otherwise a word with us. */
+function chooseLine(): string {
+  return paymentsOpen() ? 'Choose a plan to carry on.' : PLANS_NOT_OPEN
+}
 
 /** Why this person can only look, and what changes that. Null while their plan is open. */
 export function closedNotice(plan: Plan, now?: number): { title: string; body: string } | null {
@@ -22,17 +28,17 @@ export function closedNotice(plan: Plan, now?: number): { title: string; body: s
     case 'cancelled':
       return {
         title: 'Your subscription has ended',
-        body: `${LOOK} Choose a plan to carry on. ${PAUSED}`,
+        body: `${LOOK} ${chooseLine()} ${PAUSED}`,
       }
     case 'incomplete':
       return {
         title: "Your payment wasn't finished",
-        body: `Your plan hasn't started. ${LOOK} Choose a plan and finish the payment to carry on. ${PAUSED}`,
+        body: `Your plan hasn't started. ${LOOK} ${paymentsOpen() ? 'Choose a plan and finish the payment to carry on.' : PLANS_NOT_OPEN} ${PAUSED}`,
       }
     default:
       return {
         title: 'Your free trial has ended',
-        body: `${LOOK} Choose a plan to carry on. ${PAUSED}`,
+        body: `${LOOK} ${chooseLine()} ${PAUSED}`,
       }
   }
 }
