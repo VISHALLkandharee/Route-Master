@@ -50,3 +50,22 @@ describe('trialDaysLeft', () => {
     ])
   })
 })
+
+describe('closedNotice before paid plans open', () => {
+  const original = process.env.NEXT_PUBLIC_PAYMENTS_OPEN
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_PAYMENTS_OPEN = original
+  })
+
+  it('points to email instead of a plan while checkout is closed', () => {
+    delete process.env.NEXT_PUBLIC_PAYMENTS_OPEN
+    const body = closedNotice(plan('trial'), now)?.body ?? ''
+    expect(body).toContain("Paid plans aren't open yet")
+    expect(body).not.toContain('Choose a plan')
+  })
+
+  it('offers a plan once checkout is open', () => {
+    process.env.NEXT_PUBLIC_PAYMENTS_OPEN = 'true'
+    expect(closedNotice(plan('trial'), now)?.body).toContain('Choose a plan to carry on.')
+  })
+})

@@ -3,6 +3,7 @@ import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import stripe from '@/lib/stripe'
 import { getAppUrl } from '@/lib/app-url'
+import { PLANS_NOT_OPEN, paymentsOpen } from '@/lib/payments-open'
 import { hasOpenSubscription } from '@/lib/billing'
 import { closeOpenCheckouts, listSubscriptions } from '@/lib/stripe-customer'
 
@@ -42,6 +43,10 @@ export async function POST(request: NextRequest) {
       : billingCycle === 'yearly'
         ? process.env.NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID
         : undefined
+
+  if (!paymentsOpen()) {
+    return NextResponse.json({ error: PLANS_NOT_OPEN }, { status: 409 })
+  }
 
   if (typeof priceId !== 'string' || !expectedPriceId || priceId !== expectedPriceId) {
     return NextResponse.json({ error: 'Selected billing plan is invalid.' }, { status: 400 })

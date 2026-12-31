@@ -45,7 +45,7 @@ export default function PrivacyPage() {
               <strong>Supabase</strong> — database and authentication
             </li>
             <li>
-              <strong>Stripe</strong> — payment processing (we never see your
+              <strong>Our payment provider</strong> — payment processing (we never see your
               full card details)
             </li>
             <li>

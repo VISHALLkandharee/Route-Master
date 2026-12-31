@@ -44,7 +44,7 @@ export default function TermsPage() {
             3. Billing
           </h2>
           <p>
-            Subscriptions are billed monthly or yearly in advance via Stripe.
+            Subscriptions are billed monthly or yearly in advance through our payment provider.
             Fees are non-refundable except where required by law. You can cancel
             or change your plan at any time; access continues until the end of
             the current billing period.

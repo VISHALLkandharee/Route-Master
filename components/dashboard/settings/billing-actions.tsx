@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { trackGoal } from "@/lib/analytics";
 import { billingAction } from "@/lib/billing";
+import { SUPPORT_EMAIL, paymentsOpen } from "@/lib/payments-open";
 
 type Destination = "portal" | "monthly" | "yearly";
 
@@ -122,6 +123,26 @@ export function BillingActions({ status, showStatus = true }: BillingActionsProp
         >
           {label("portal", "Update card")}
         </Button>
+      </div>
+    );
+  }
+
+  // No checkout until a payment provider is live: a groomer would land on a
+  // page that can't take their card.
+  if (!paymentsOpen()) {
+    return (
+      <div className="bg-blue-50 border border-blue-100 rounded-xl px-4 py-3">
+        <p className="text-sm font-semibold text-blue-900">
+          Paid plans aren&apos;t open yet
+        </p>
+        <p className="text-xs text-blue-800 mt-0.5">
+          Your free trial needs no card. Routemaster Pro will be $19 a month or
+          $190 a year. Email{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold underline">
+            {SUPPORT_EMAIL}
+          </a>{" "}
+          and we&apos;ll tell you as soon as you can subscribe.
+        </p>
       </div>
     );
   }
